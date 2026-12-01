@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { getSession } from "next-auth/react";
 import { Loader2, Package, Search, X } from "lucide-react";
 import { CostCodeBadge } from "../shared/CostCode";
@@ -47,7 +48,10 @@ export default function PartPickerDialog({ onPick, onClose }: { onPick: (p: Pick
     return () => clearTimeout(t);
   }, [q]);
 
-  return (
+  // ✅ วาดที่ document.body (portal) - เดิมอยู่ใน <aside sticky> ของตะกร้า ทำให้ถูกหน้าอื่นทับตอนคลิก
+  // (เช่น หน้าหลัก: กดเลือกอะไหล่แล้วไม่ติด เพราะคลิกไปโดนแถบทักทายที่ z-10 แทน)
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <div className="fixed inset-0 z-[90] flex items-start justify-center bg-slate-900/50 p-3 pt-[10vh]" onClick={onClose}>
       <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between bg-[#1e2432] px-4 py-3 text-white">
@@ -99,6 +103,7 @@ export default function PartPickerDialog({ onPick, onClose }: { onPick: (p: Pick
           })}
         </ul>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

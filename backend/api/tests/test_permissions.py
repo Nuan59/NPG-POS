@@ -108,3 +108,32 @@ class MenuDeletePermissionTests(BaseTestCase):
         c = client_for(u)
         self.assertLess(c.delete(f"/inventory/{self.bike.id}/").status_code, 300)
         self.assertEqual(c.delete(f"/order/{self.order.id}/").status_code, 403)  # ไม่มีสิทธิ์ขาย
+
+
+class CostAndProfitHiddenFromStaffTests(BaseTestCase):
+    """ตัวเลขทุน / กำไร / ดอกเบี้ย ต้องไม่หลุดไปถึงพนักงานผ่าน API"""
+
+    def setUp(self):
+        super().setUp()
+        self.admin = make_user("boss", "adm")
+        self.staff = make_user("staff", "emp")
+        self.staff.permissions = {k: True for k in ALL_KEYS}
+        self.staff.save()
+        self.account = make_npg_account()
+
+    def test_financial_reports_are_admin_only(self):
+        for url in ("/reports/financial/summary/", "/reports/financial/by_model/", "/reports/financial/overview/"):
+            self.assertEqual(client_for(self.staff).get(url).status_code, 403, url)
+            self.assertEqual(client_for(self.admin).get(url).status_code, 200, url)
+            self.assertEqual(client_for(make_user(f"mon-{url[-8:-1]}", "mon")).get(url).status_code, 200, url)
+
+    def test_npg_profit_hidden_from_staff(self):
+        hidden = ("principal_paid", "interest_received", "realized_profit")
+        m = client_for(self.staff).get(f"/npg/accounts/{self.account.id}/").data["metrics"]
+        self.assertFalse(set(hidden) & set(m), m)
+        self.assertIn("paid", m)
+        m = client_for(self.admin).get(f"/npg/accounts/{self.account.id}/").data["metrics"]
+        self.assertTrue(set(hidden) <= set(m))
+        rows = client_for(self.staff).get("/npg/accounts/").data
+        rows = rows.get("results", rows) if isinstance(rows, dict) else rows
+        self.assertFalse(any(set(hidden) & set(r.get("metrics") or {}) for r in rows))

@@ -8,6 +8,7 @@ import IssueLoginNotification from "@/components/global/IssueLoginNotification";
 import TaskLoginNotification from "@/components/global/TaskLoginNotification";
 import DailyCloseBar from "@/components/global/DailyCloseBar";
 import AnnouncementBar from "@/components/global/AnnouncementBar";
+import PermissionGuard from "@/components/global/PermissionGuard";
 const prompt = Prompt({ weight: "100", subsets: ["latin", "thai"] });
 
 export default function PrivateLayout({
@@ -29,7 +30,7 @@ export default function PrivateLayout({
 				<AnnouncementBar />
 				<main className="flex flex-col lg:grid lg:grid-cols-[3fr_1fr] text-slate-900 gap-0 mt-0">
 					<section className="m-3 lg:m-8 bg-slate-50 font-bold p-3 lg:p-8 min-h-[calc(100vh-80px)] lg:max-h-[calc(100vh-80px)] overflow-y-auto rounded-xl">
-						{children}
+						<PermissionGuard>{children}</PermissionGuard>
 					</section>
 					{/* OrderCard: ซ่อนบนมือถือ แสดงบน desktop */}
 					<aside className="hidden lg:block sticky top-0 h-screen overflow-y-auto">

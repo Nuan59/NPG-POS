@@ -253,7 +253,7 @@ class NPGAccountSerializer(serializers.ModelSerializer):
 
         fees_received = late_fees + other_fees
 
-        return {
+        out = {
             'credit': round(credit, 2),
             'expected_total': round(expected_total, 2),
             'paid': round(paid, 2),
@@ -268,6 +268,13 @@ class NPGAccountSerializer(serializers.ModelSerializer):
             'bad_debt': round(outstanding, 2) if contract_status == 'bad_debt' else 0,
             'contract_status': contract_status,
         }
+        # 🔒 ดอกเบี้ย / กำไร = adm (และผู้ตรวจสอบ) เท่านั้น - หน้าเว็บบอกไว้แล้วว่าพนักงานดูไม่ได้ แต่ API เดิมส่งให้ทุกคน
+        request = self.context.get('request') if hasattr(self, 'context') else None
+        role = str(getattr(getattr(request, 'user', None), 'role', '') or '').lower()
+        if request is not None and role not in ('adm', 'admin', 'administrator', 'mon'):
+            for k in ('principal_paid', 'interest_received', 'realized_profit'):
+                out.pop(k, None)
+        return out
 
 
 class NPGAccountSummarySerializer(serializers.Serializer):

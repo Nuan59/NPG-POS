@@ -8,6 +8,17 @@ from api.models import Order, Bike
 from api.models.Cashflow import CashflowEntry
 
 
+FINANCE_ROLES = ("adm", "admin", "administrator", "mon")
+
+
+def _finance_denied(request):
+    """🔒 รายงานการเงิน (ต้นทุน / กำไร) = adm และผู้ตรวจสอบ เท่านั้น (ตรงกับหน้า /reports ฝั่งเว็บ)
+    เดิมพนักงานยิง API ตรงๆ แล้วเห็นต้นทุน/กำไรได้"""
+    if str(getattr(request.user, "role", "") or "").lower() not in FINANCE_ROLES:
+        return Response({"error": "เฉพาะผู้ดูแลระบบ"}, status=403)
+    return None
+
+
 def _sold_orders():
     """✅ เฉพาะงานขายที่ "จบรายการ" (ตัดขาย) แล้ว - รายการที่ยังรอจบไม่นับในรายงาน"""
     return Order.objects.filter(sale_status='completed')
@@ -379,6 +390,9 @@ def financial_summary(request):
     - ค่าใช้จ่ายเพิ่มเติม (AdditionalFee + ต้นทุนของแถม)
     - กำไรสุทธิ
     """
+    denied = _finance_denied(request)
+    if denied:
+        return denied
     try:
         return _financial_summary_impl(request)
     except Exception as e:
@@ -477,6 +491,9 @@ def financial_by_model(request):
        - year  : ปี ค.ศ. เช่น 2026 (ไม่ส่ง = ทุกปี)
        - month : ชื่อเดือนไทย เช่น "มกราคม" (ไม่ส่ง = ทุกเดือน)
     """
+    denied = _finance_denied(request)
+    if denied:
+        return denied
     try:
         return _financial_by_model_impl(request)
     except Exception as e:
@@ -543,6 +560,9 @@ def financial_overview(request):
     """
     📊 ภาพรวมการเงินทั้งหมด
     """
+    denied = _finance_denied(request)
+    if denied:
+        return denied
     try:
         return _financial_overview_impl(request)
     except Exception as e:

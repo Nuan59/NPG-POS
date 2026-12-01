@@ -75,3 +75,9 @@ class ActivityLogTests(BaseTestCase):
         self.assertEqual(c.get("/activity-logs/?q=ค่าไฟ").data["total"], 1)
         self.assertEqual(c.get(f"/activity-logs/?user_id={self.admin.id}").data["total"], 0)
         self.assertEqual(c.get("/activity-logs/users/").data[0]["username"], "somchai")
+
+    def test_monitor_page_view_is_logged_not_blocked(self):
+        mon = make_user("checker", "mon")
+        r = client_for(mon).post("/activity-logs/view/", {"path": "/dashboard", "title": "หน้าหลัก"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(any(row[0] == "checker" for row in logs()))
