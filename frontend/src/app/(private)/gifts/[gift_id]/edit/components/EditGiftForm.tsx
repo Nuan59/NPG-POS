@@ -41,7 +41,10 @@ const EditGiftForm = ({ gift }: EditGiftFormProps) => {
       name: gift.name || "",
       price: gift.price || 0,
       stock: gift.stock || 0,
-      wholesale_price: gift.wholesale_price ?? undefined,
+      wholesale_price:
+        gift.wholesale_price === null || gift.wholesale_price === undefined || gift.wholesale_price === ""
+          ? undefined
+          : Number(gift.wholesale_price),
     },
     resolver: zodResolver(editGiftFormSchema),
   });

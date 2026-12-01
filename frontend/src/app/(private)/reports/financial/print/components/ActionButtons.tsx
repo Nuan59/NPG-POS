@@ -8,35 +8,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import React from "react";
 
-type FinancialData = {
-  year: string | number;
-  month: string;
-  revenue: number;
-  cost: number;
-  additional_fees: number;
-  gross_profit: number;
-  net_profit: number;
-  order_count: number;
-};
-
-type ModelData = {
-  model_name: string;
-  revenue: number;
-  cost: number;
-  gross_profit: number;
-  count: number;
-};
-
-type OverviewData = {
-  total_revenue: number;
-  total_cost: number;
-  total_additional_fees: number;
-  gross_profit: number;
-  net_profit: number;
-  profit_margin: number;
-  total_orders: number;
-  average_profit_per_order: number;
-};
+import { FinancialData, ModelData, OverviewData } from "../../../util/financialTypes";
 
 interface ReportData {
   overview: OverviewData;

@@ -50,7 +50,6 @@ const TransferReceiptTemplate = ({ item }: TransferReceiptTemplateProps) => {
 		src: "/fonts/Prompt-Regular.ttf",
 	});
 
-	//@ts-expect-error
 	const dateString = getDate(item.transfer_date);
 
 	const styles = StyleSheet.create({

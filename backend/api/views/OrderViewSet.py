@@ -535,11 +535,18 @@ class OrderViewSet(viewsets.ModelViewSet):
 
                 new_total = 0
             
-                # แก้ไขฟิลด์เดี่ยว
-                order_to_edit.notes = request.data.get('notes', '')
-                order_to_edit.payment_method = request.data.get('paymentMethod', '')  # ประเภทการซื้อ
-                order_to_edit.discount = request.data.get('discount', 0)
-                order_to_edit.down_payment = request.data.get('downPayment', 0)
+                # ✅ แก้เฉพาะ key ที่ส่งมา (PATCH บางส่วน) - เดิมไม่ส่งมา = ถูกล้างเป็นค่าว่าง/0 ข้อมูลหาย
+                d = request.data
+                if 'notes' in d:
+                    order_to_edit.notes = d.get('notes') or ''
+                if 'paymentMethod' in d:
+                    order_to_edit.payment_method = d.get('paymentMethod') or ''  # ประเภทการซื้อ
+                for key, field in (('discount', 'discount'), ('downPayment', 'down_payment')):
+                    if key in d:
+                        try:
+                            setattr(order_to_edit, field, float(d.get(key) or 0))
+                        except (TypeError, ValueError):
+                            return Response({'status': 'error', 'message': f'{key} ต้องเป็นตัวเลข'}, status=400)
 
                 # แก้ไขวันที่ขาย
                 sale_date = request.data.get('sale_date')
@@ -547,11 +554,8 @@ class OrderViewSet(viewsets.ModelViewSet):
                     order_to_edit.sale_date = sale_date
 
                 # แก้ไขวันหมดอายุทะเบียน
-                registration_expiry_date = request.data.get('registration_expiry_date')
-                if registration_expiry_date:
-                    order_to_edit.registration_expiry_date = registration_expiry_date
-                elif registration_expiry_date == '' or registration_expiry_date is None:
-                    order_to_edit.registration_expiry_date = None
+                if 'registration_expiry_date' in d:
+                    order_to_edit.registration_expiry_date = d.get('registration_expiry_date') or None
 
                 # แก้ไขข้อมูลไฟแนนซ์
                 order_to_edit.deposit = request.data.get('deposit', order_to_edit.deposit)
@@ -569,23 +573,29 @@ class OrderViewSet(viewsets.ModelViewSet):
                 # แก้ไขราคารถ
                 # (ใบขายที่ไม่มีรถผูกอยู่ เช่น รถถูกลบไปแล้ว → ข้าม ไม่ให้พังเป็น 500)
                 bike_to_edit = order_to_edit.bikes.first()
-                if bike_to_edit is not None:
-                    bike_to_edit.sale_price = request.data.get('bikePrice', bike_to_edit.sale_price)
+                if bike_to_edit is not None and 'bikePrice' in d:
+                    bike_to_edit.sale_price = d.get('bikePrice')
                     bike_to_edit.save()
 
-                # แก้ไขค่าใช้จ่ายเพิ่มเติม
-                for old_fee in order_to_edit.additional_fees.all():
-                    order_to_edit.additional_fees.remove(old_fee)
-                    old_fee.delete()
-
-                for new_fee in request.data.get('additionalFees', []):
-                    create_fee = AdditionalFee.objects.create(
-                        description=new_fee['description'],
-                        amount=new_fee['amount']
-                    )
-                    order_to_edit.additional_fees.add(create_fee)
-                    new_total += float(create_fee.amount)
-                    create_fee.save()
+                # แก้ไขค่าใช้จ่ายเพิ่มเติม - ลบ/สร้างใหม่เฉพาะเมื่อส่งรายการมา (ไม่ส่ง = คงเดิม)
+                if 'additionalFees' in d:
+                    fees = d.get('additionalFees') or []
+                    if not isinstance(fees, list):
+                        return Response({'status': 'error', 'message': 'additionalFees ต้องเป็นรายการ'}, status=400)
+                    for old_fee in order_to_edit.additional_fees.all():
+                        order_to_edit.additional_fees.remove(old_fee)
+                        old_fee.delete()
+                    for new_fee in fees:
+                        try:
+                            create_fee = AdditionalFee.objects.create(
+                                description=str(new_fee.get('description') or ''),
+                                amount=float(new_fee.get('amount') or 0),
+                            )
+                        except (AttributeError, TypeError, ValueError):
+                            transaction.set_rollback(True)
+                            return Response({'status': 'error', 'message': 'ค่าใช้จ่ายเพิ่มเติมไม่ถูกต้อง'}, status=400)
+                        order_to_edit.additional_fees.add(create_fee)
+                new_total = sum(float(f.amount or 0) for f in order_to_edit.additional_fees.all())
 
                 # สูตร: ค่าใช้จ่าย + เงินดาวน์ - ส่วนลด
                 new_total = new_total + float(order_to_edit.down_payment) - float(order_to_edit.discount)

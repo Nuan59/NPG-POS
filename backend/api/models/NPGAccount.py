@@ -1,3 +1,4 @@
+from api import thaitime
 from django.db import models
 from django.utils import timezone
 from datetime import timedelta
@@ -183,7 +184,7 @@ class NPGAccount(models.Model):
 
     def check_overdue(self):
         """ตรวจสอบว่าเกินกำหนดชำระหรือไม่"""
-        if self.status == 'active' and self.next_payment_date < timezone.now().date():
+        if self.status == 'active' and self.next_payment_date < thaitime.today():
             self.status = 'overdue'
             self.save()
 

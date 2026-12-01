@@ -7,7 +7,7 @@ from .helpers import BaseTestCase, client_for, make_customer, make_npg_account, 
 class ReceiptRegisterTests(BaseTestCase):
     def setUp(self):
         super().setUp()
-        self.staff = make_user("staff", "emp")
+        self.staff = make_user("staff", "emp", name="ทดสอบ staff")
         self.admin = make_user("boss", "adm")
         self.c = client_for(self.staff)
         self.a = client_for(self.admin)
@@ -49,6 +49,7 @@ class ReceiptRegisterTests(BaseTestCase):
         self.assertEqual(f.status_code, 200, f.content)
         fid = f.data["fee_id"]
         rows, _ = self.numbers(self.c, kind="npg_fee")
+        self.assertEqual(rows[f"MF-{fid:05d}"]["created_by"], "ทดสอบ staff")  # ชื่อจริง ไม่ใช่ username
         self.assertEqual(rows[f"MF-{fid:05d}"]["amount"], 500)
         self.assertIn(f"MO-{p.data['payment_id']:05d}", self.numbers(kind="npg_payment")[0])
 

@@ -685,12 +685,15 @@ const NPGCustomerDetail = ({ customerId }: NPGCustomerDetailProps) => {
   const estLateFee = Number(account.estimated_late_fee || 0);
 
   // ✅ ใช้ is_overdue จาก backend ก่อนเสมอ (คำนวณสดจากวันที่จริง) มี fallback เทียบวันที่เองเผื่อ field ไม่มา
+  // ✅ เกณฑ์เดียวกับ backend: "เกินกำหนด" = วันครบกำหนดผ่านไปแล้ว (วันครบกำหนดเอง = ยังไม่เกิน)
+  // เทียบเป็นวันที่ตามเวลาไทย (เดิมเทียบกับเวลาปัจจุบัน → วันครบกำหนดหลัง 7 โมงเช้าขึ้นว่าเกินแล้ว)
+  const todayTh = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" }); // YYYY-MM-DD
+  const dueStr = (account.next_payment_date || "").slice(0, 10);
+  const isDueToday = account.status !== "completed" && account.status !== "closed" && !!dueStr && dueStr === todayTh;
   const isOverdue =
-    account.status === "overdue" ||
-    account.is_overdue === true ||
-    (account.status === "active" &&
-      !!account.next_payment_date &&
-      new Date(account.next_payment_date) < new Date());
+    typeof account.is_overdue === "boolean"
+      ? account.is_overdue
+      : (account.status === "active" || account.status === "overdue") && !!dueStr && dueStr < todayTh;
 
   const m = account.metrics;
   // 🔒 หนี้เสียแสดงเฉพาะ admin - พนักงานเห็นเป็น "ค้างชำระ"
@@ -704,6 +707,8 @@ const NPGCustomerDetail = ({ customerId }: NPGCustomerDetailProps) => {
       ? { label: "ปิดบัญชี", cls: "bg-white/20 text-white" }
       : isOverdue
       ? { label: "เกินกำหนดชำระ", cls: "bg-white text-red-700" }
+      : isDueToday
+      ? { label: "ครบกำหนดวันนี้", cls: "bg-amber-300 text-amber-950" }
       : { label: "กำลังชำระ", cls: "bg-emerald-400/20 text-emerald-200" };
 
   const fees = account.fees || [];
@@ -769,7 +774,7 @@ const NPGCustomerDetail = ({ customerId }: NPGCustomerDetailProps) => {
             </p>
           </div>
           <div className="rounded-xl bg-white/[0.07] px-3 py-2.5">
-            <p className="text-xs text-white/65">{isOverdue ? "วันครบกำหนด (เกินแล้ว)" : "วันชำระถัดไป"}</p>
+            <p className="text-xs text-white/65">{isOverdue ? "วันครบกำหนด (เกินแล้ว)" : isDueToday ? "วันครบกำหนด (วันนี้)" : "วันชำระถัดไป"}</p>
             <p className={`text-lg md:text-xl font-bold ${isOverdue ? "text-yellow-200" : ""}`}>
               {fmtDate(account.next_payment_date, { day: "numeric", month: "short", year: "numeric" })}
             </p>

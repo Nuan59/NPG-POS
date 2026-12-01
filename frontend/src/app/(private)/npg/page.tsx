@@ -73,7 +73,7 @@ export interface NPGSummary {
 }
 
 // ✅ เกินกำหนดหรือไม่ - ใช้ is_overdue (คำนวณสดจาก backend) ก่อนเสมอ
-const isAccountOverdue = (a: NPGAccount) => a.status === "overdue" || a.is_overdue === true;
+const isAccountOverdue = (a: NPGAccount) => (typeof a.is_overdue === "boolean" ? a.is_overdue : a.status === "overdue");
 
 // ✅ นับ "ชำระครบ" (completed) เป็นบัญชีที่จบแล้วเหมือน "ปิดบัญชี" (closed) - โชว์รวมกันในส่วน "บัญชีที่ปิดแล้ว"
 // ไม่ได้เปลี่ยนค่า status จริงในฐานข้อมูล แค่จัดกลุ่มตอนแสดงผล

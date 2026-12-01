@@ -32,7 +32,7 @@ const DeleteOrderDialog = ({ order, children }: DeleteOrderDialogProps) => {
 		setIsDeleting(true);
 
 		try {
-			const result = await deleteOrder(order.id);
+			const result = await deleteOrder(order.id!);
 
 			if (result) {
 				toast.success(`ลบรายการขาย ${order.id} สำเร็จ`, {
@@ -67,7 +67,7 @@ const DeleteOrderDialog = ({ order, children }: DeleteOrderDialogProps) => {
 					<div className="space-y-2">
 						<h4 className="font-medium">สินค้าต่อไปนี้จะถูกคืนเข้าสต็อก:</h4>
 						<ul className="mt-2 list-disc list-inside">
-							{order.bikes.map((bike) => (
+							{(order.bikes || []).map((bike) => (
 								<li key={bike.id}>
 									{bike.model_name} ({bike.model_code})
 								</li>

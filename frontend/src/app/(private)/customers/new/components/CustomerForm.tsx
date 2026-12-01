@@ -586,6 +586,8 @@ export default function CustomerFormWithMap({ customer }: CustomerFormProps) {
                                         <LoadScript 
                                             googleMapsApiKey={GOOGLE_MAPS_API_KEY}
                                             libraries={libraries}
+                                            language="th"
+                                            region="TH"
                                         >
                                             <div className="relative">
                                                 {/* 🔍 Search Box */}
@@ -596,7 +598,6 @@ export default function CustomerFormWithMap({ customer }: CustomerFormProps) {
                                                         options={{
                                                             componentRestrictions: { country: "th" },
                                                             fields: ["address_components", "geometry", "name", "formatted_address"],
-                                                            language: "th",  // ✅ ภาษาไทย
                                                         }}
                                                     >
                                                         <div className="relative">
@@ -620,10 +621,6 @@ export default function CustomerFormWithMap({ customer }: CustomerFormProps) {
                                                     }
                                                     zoom={13}
                                                     onClick={handleMapClick}
-                                                    options={{
-                                                        language: "th",
-                                                        region: "TH",
-                                                    }}
                                                 >
                                                     {formData.latitude && formData.longitude && (
                                                         <Marker

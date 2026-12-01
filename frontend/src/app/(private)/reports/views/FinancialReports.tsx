@@ -58,7 +58,7 @@ const FinancialReports = ({ orders = [] }: FinancialReportsProps) => {
           getFinancialSummary(),
           getFinancialOverview(),
         ]);
-        const filledData = fillMissingMonths(summaryRes.data || []);
+        const filledData = fillMissingMonths((summaryRes.data || []) as FinancialData[]);
         setMonthlyData(filledData);
         setOverview(overviewRes.data || overview);
 

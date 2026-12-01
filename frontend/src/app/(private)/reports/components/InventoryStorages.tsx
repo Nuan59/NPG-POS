@@ -12,7 +12,7 @@ import {
 import { generateNpgReadableColor, resetGeneratedColors } from "../util/colors";
 
 const InventoryStorages = () => {
-	const [reportData, setReportData] = useState([]);
+	const [reportData, setReportData] = useState<any[]>([]);
 	const [colors, setColors] = useState<string[]>([]);
 
 	useEffect(() => {

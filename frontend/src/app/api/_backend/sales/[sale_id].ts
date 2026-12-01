@@ -14,6 +14,7 @@ export default async function handler(
   try {
     const backendUrl = `${process.env.API_URL}/order/${sale_id}/`;
     const backendRes = await authorizedFetch(backendUrl, {});
+    if (!backendRes) return res.status(401).json({ message: "Unauthorized" });
     const data = await backendRes.json();
 
     return res.status(backendRes.status).json(data);

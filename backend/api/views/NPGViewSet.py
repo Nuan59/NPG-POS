@@ -1,3 +1,4 @@
+from api import thaitime
 from decimal import Decimal
 
 from rest_framework import viewsets, status
@@ -257,7 +258,8 @@ class NPGAccountViewSet(viewsets.ModelViewSet):
             'active_accounts': queryset.filter(status='active').count(),
             'completed_accounts': queryset.filter(status='completed').count(),
             'closed_accounts': queryset.filter(status='closed').count(),
-            'overdue_accounts': queryset.filter(status='overdue').count(),
+            # ✅ เกินกำหนด = เลยวันครบกำหนดแล้ว (เวลาไทย) - เกณฑ์เดียวกับ is_overdue / หน้าเว็บ
+            'overdue_accounts': queryset.filter(status__in=['active', 'overdue'], next_payment_date__lt=thaitime.today()).count(),
             'total_finance_amount': queryset.aggregate(total=Sum('finance_amount'))['total'] or 0,
             'total_paid': queryset.aggregate(total=Sum('total_paid'))['total'] or 0,
             'total_remaining': queryset.aggregate(total=Sum('remaining_balance'))['total'] or 0,
@@ -303,7 +305,7 @@ class NPGAccountViewSet(viewsets.ModelViewSet):
 
         # เก็บวันครบกำหนดเดิมไว้ก่อน เพราะ update_next_payment_date() ด้านล่างจะเปลี่ยนค่านี้ทับ
         due_date = account.next_payment_date
-        payment_date = timezone.now().date()
+        payment_date = thaitime.today()
         late_fee, days_late = _calculate_late_fee(due_date, payment_date)
         # ✅ ค่าปรับที่รับจริง - พนักงานแก้/ยกเว้นได้ (เช่น ลูกค้าจ่ายแค่ค่างวด ไม่ได้จ่ายค่าปรับ = 0)
         #    ไม่ส่งมา = ใช้ค่าที่ระบบคำนวณ (เหมือนเดิม)
@@ -436,7 +438,7 @@ class NPGAccountViewSet(viewsets.ModelViewSet):
         
         payment = NPGPayment.objects.create(
             account=account,
-            payment_date=timezone.now().date(),
+            payment_date=thaitime.today(),
             amount_paid=close_amount,
             installment_number=account.paid_count + 1,
             remaining_balance_after=0,
@@ -454,7 +456,7 @@ class NPGAccountViewSet(viewsets.ModelViewSet):
                                f"(ส่วนลด {_b(close_calculation['discount'])} ฿) · {payment_method or '-'}")
 
         account.status = 'closed'
-        account.close_date = timezone.now().date()
+        account.close_date = thaitime.today()
         account.close_amount = close_amount
         account.total_paid = float(account.total_paid) + close_amount
         account.remaining_balance = 0
@@ -509,7 +511,7 @@ class NPGAccountViewSet(viewsets.ModelViewSet):
 
         fee = NPGFee.objects.create(
             account=account,
-            fee_date=timezone.now().date(),
+            fee_date=thaitime.today(),
             description=description,
             amount=amount,
             payment_method=method,

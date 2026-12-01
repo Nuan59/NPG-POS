@@ -40,10 +40,8 @@ const TransferHistoryView = ({ transferHistory }: TransferHistoryViewProps) => {
 	const handleGetFilteredHistory = async () => {
 		if (!dateRange?.from || !dateRange?.to) return;
 
-		const startDate = dateRange.from.toISOString().split("T")[0];
-		const endDate = dateRange.to.toISOString().split("T")[0];
-
-		const filteredHistory = await getStorageTransferHistory(startDate, endDate);
+		// ✅ ส่ง Date ไปตรงๆ (service แปลงเป็นวันที่ตามเวลาไทย - เดิม toISOString เลื่อนเป็นเมื่อวาน)
+		const filteredHistory = await getStorageTransferHistory(dateRange.from, dateRange.to);
 		setHistoryDisplay(filteredHistory);
 	};
 

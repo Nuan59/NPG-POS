@@ -1,3 +1,4 @@
+from api import thaitime
 from rest_framework import serializers
 from api.models import NPGAccount, NPGPayment, Order, Customer
 from api.serializers import OrderSerializer
@@ -174,7 +175,7 @@ class NPGAccountSerializer(serializers.ModelSerializer):
     def get_is_overdue(self, obj):
         """ตรวจสอบว่าเกินกำหนดหรือไม่"""
         from django.utils import timezone
-        return obj.status == 'active' and obj.next_payment_date < timezone.now().date()
+        return obj.status in ('active', 'overdue') and bool(obj.next_payment_date) and obj.next_payment_date < thaitime.today()
     
     def get_days_until_payment(self, obj):
         """คำนวณจำนวนวันจนถึงวันชำระถัดไป"""
@@ -182,7 +183,7 @@ class NPGAccountSerializer(serializers.ModelSerializer):
         if obj.status in ['completed', 'closed']:
             return None
         
-        delta = obj.next_payment_date - timezone.now().date()
+        delta = obj.next_payment_date - thaitime.today()
         return delta.days
 
     def get_estimated_late_fee(self, obj):
@@ -196,7 +197,7 @@ class NPGAccountSerializer(serializers.ModelSerializer):
         if not obj.next_payment_date:
             return 0
 
-        days_late = (timezone.now().date() - obj.next_payment_date).days
+        days_late = (thaitime.today() - obj.next_payment_date).days
         if days_late <= 3:
             return 0
         return days_late * 50
@@ -240,7 +241,7 @@ class NPGAccountSerializer(serializers.ModelSerializer):
 
         days_overdue = 0
         if not is_finished and obj.next_payment_date:
-            days_overdue = max((timezone.now().date() - obj.next_payment_date).days, 0)
+            days_overdue = max((thaitime.today() - obj.next_payment_date).days, 0)
 
         if is_finished:
             contract_status = 'closed'

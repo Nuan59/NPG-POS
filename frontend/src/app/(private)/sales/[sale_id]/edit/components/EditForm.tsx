@@ -165,7 +165,7 @@ const EditForm = ({ order }: EditFormProps) => {
 		};
 
 		if (images.length === 0) {
-			const edit = await editOrder(order.id, payload);
+			const edit = await editOrder(order.id!, payload);
 			if (edit.status === "success") {
 				toast.success("แก้ไขรายการขายสำเร็จ", { description: getDate(new Date()) });
 				router.push(`/sales/${order.id}`);

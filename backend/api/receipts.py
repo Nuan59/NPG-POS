@@ -106,12 +106,19 @@ def _payment_row(p):
     )
 
 
+def _display(username):
+    """username → ชื่อจริง (ค่าธรรมเนียม NPG เก็บผู้บันทึกเป็น username)"""
+    from api.models import User
+    u = User.objects.filter(username=username).only("name").first() if username else None
+    return (u.name or username) if u else (username or "")
+
+
 def _fee_row(f):
     acc = f.account
     return dict(
         number=f"MF-{f.id:05d}", kind="npg_fee", ref_id=f.id, receipt_date=f.fee_date, category="ค่าธรรมเนียม NPG",
         customer=_npg_customer(acc), description=f"{f.description} · NPG #{acc.id}"[:500],
-        amount=Decimal(str(f.amount or 0)), payment_method=f.payment_method or "", created_by=f.created_by or "",
+        amount=Decimal(str(f.amount or 0)), payment_method=f.payment_method or "", created_by=_display(f.created_by),
         link=f"/npg/{acc.id}/receipt?fee_id={f.id}", bike_id=None,
     )
 

@@ -15,6 +15,7 @@ export interface IBike {
 	sold: boolean;
 	brand: string;
 	storage_place: string | null;
+	storage_place_name?: string | null;
 	source?: number | null; // ✅ ที่มาของรถ (id)
 	source_code?: string | null; // โค้ดที่มา (ทุกคนเห็น)
 	source_name?: string | null; // ชื่อเต็มของที่มา (เฉพาะ adm)

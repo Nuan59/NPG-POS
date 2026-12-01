@@ -156,7 +156,7 @@ const EmployeeForm = ({ employee }: EmployeeFormProps) => {
 											{item.options ? (
 												<div className="flex flex-col w-full relative">
 													<Select
-														value={field.value}
+														value={field.value as string}
 														onValueChange={field.onChange}
 													>
 														<SelectTrigger>
@@ -178,6 +178,7 @@ const EmployeeForm = ({ employee }: EmployeeFormProps) => {
 														placeholder={item.placeholder}
 														type={item.name.includes("password") ? "password" : "text"}
 														{...field}
+														value={(field.value as string) ?? ""}
 													/>
 													<FormMessage />
 												</div>

@@ -55,7 +55,7 @@ type EditOrderFormDataType = {
 	bikePrice: number;
 	paymentMethod: string;
 	notes: string;
-	additionalFees: { id: number; description: string; amount: number }[];
+	additionalFees: { id: number; description: string; amount?: number }[];
 	discount: number;
 	downPayment: number;
 	total: number;
