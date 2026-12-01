@@ -6,6 +6,7 @@ import traceback
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.exceptions import ParseError
 from django.db import transaction
 from django.db.models import Sum, F, Max
 from django.utils import timezone
@@ -295,6 +296,10 @@ class CashflowViewSet(viewsets.ViewSet):
         date_str = request.query_params.get("date")
         if not date_str:
             return Response({"error": "ต้องระบุ date"}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            datetime.strptime(str(date_str), "%Y-%m-%d")
+        except ValueError:
+            return Response({"error": "วันที่ไม่ถูกต้อง (YYYY-MM-DD)"}, status=status.HTTP_400_BAD_REQUEST)
         return Response(_build_day_payload(date_str))
 
     @action(detail=False, methods=["post"], url_path="record_count")
@@ -339,6 +344,8 @@ class CashflowViewSet(viewsets.ViewSet):
             meta.save()
 
             return Response(_build_day_payload(date_str))
+        except ParseError:
+            raise  # body ไม่ใช่ JSON ที่ถูกต้อง → ให้ DRF ตอบ 400 (เดิมถูกจับเป็น 500)
         except Exception as e:
             traceback.print_exc()
             return Response({"error": f"{type(e).__name__}: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
@@ -487,6 +494,8 @@ class CashflowViewSet(viewsets.ViewSet):
             meta.save()
 
             return Response(_build_day_payload(date_str))
+        except ParseError:
+            raise  # body ไม่ใช่ JSON ที่ถูกต้อง → ให้ DRF ตอบ 400 (เดิมถูกจับเป็น 500)
         except Exception as e:
             # ✅ พิมพ์ traceback เต็มลง Railway logs ด้วย (เผื่อจะดูย้อนหลังทีหลัง)
             traceback.print_exc()

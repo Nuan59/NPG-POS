@@ -4,8 +4,46 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from django.db.models.deletion import ProtectedError
 
+from django.shortcuts import get_object_or_404
+
 from api.serializers import UserSerializer
 from api.models import User
+
+ADMIN_ROLES = ('adm', 'admin', 'administrator')
+
+
+def _role(user):
+    return str(getattr(user, 'role', '') or '').lower()
+
+
+def _deny(message):
+    return Response({'success': False, 'message': message, 'error': message}, status=status.HTTP_403_FORBIDDEN)
+
+
+def _manage_error(request, target=None, new_role=None):
+    """
+    🔒 ใครแก้ข้อมูลพนักงานได้บ้าง (เดิมไม่เช็คเลย: พนักงานคนไหนก็ได้ยิง API ตรงๆ เพื่อ
+    สร้างบัญชี adm / เปลี่ยนตัวเองเป็น adm / เปลี่ยนรหัสผ่าน adm / ลบ adm ได้)
+    - adm: ได้ทุกอย่าง
+    - พนักงานที่ได้สิทธิ์เมนู "พนักงาน": จัดการได้เฉพาะบัญชีพนักงาน (emp) คนอื่น
+      และตั้ง role ได้แค่ emp (ยกระดับเป็น adm / ผู้ตรวจสอบ ไม่ได้, แก้สิทธิ์ตัวเองไม่ได้)
+    - คนอื่นทั้งหมด: ไม่ได้
+    คืนข้อความ error (None = ผ่าน)
+    """
+    me = request.user
+    if _role(me) in ADMIN_ROLES:
+        return None
+    perms = getattr(me, 'permissions', None) or {}
+    if _role(me) != 'emp' or perms.get('employees') is not True:
+        return 'เฉพาะผู้ดูแลระบบ (adm) หรือพนักงานที่มีสิทธิ์เมนูพนักงาน'
+    if new_role is not None and new_role != 'emp':
+        return 'ตั้งตำแหน่งผู้ดูแลระบบ / ผู้ตรวจสอบ ได้เฉพาะ adm'
+    if target is not None:
+        if _role(target) != 'emp':
+            return 'แก้ไขบัญชีผู้ดูแลระบบ / ผู้ตรวจสอบ ได้เฉพาะ adm'
+        if target.pk == me.pk:
+            return 'แก้ไขบัญชี/สิทธิ์ของตัวเองไม่ได้ ให้ adm เป็นผู้แก้'
+    return None
 
 class UsersViewset(viewsets.ModelViewSet):
     queryset = User.objects.all()
@@ -21,6 +59,9 @@ class UsersViewset(viewsets.ModelViewSet):
             return Response({'success': False, 'message': 'กรุณาใส่ชื่อ ชื่อผู้ใช้ และรหัสผ่าน'}, status=400)
         if role not in ('adm', 'emp', 'mon'):
             return Response({'success': False, 'message': 'ตำแหน่งไม่ถูกต้อง'}, status=400)
+        err = _manage_error(request, new_role=role)
+        if err:
+            return _deny(err)
         # ✅ บันทึก permissions เฉพาะ role="emp" (adm เข้าได้ทุกหน้าอยู่แล้วไม่ต้องเก็บ)
         permissions = request.data.get('permissions') if role == 'emp' else None
 
@@ -50,7 +91,10 @@ class UsersViewset(viewsets.ModelViewSet):
         if role not in ('adm', 'emp', 'mon'):
             return Response({'success': False, 'message': 'ตำแหน่งไม่ถูกต้อง'}, status=400)
 
-        userToEdit = User.objects.get(pk=kwargs['pk'])
+        userToEdit = get_object_or_404(User, pk=kwargs['pk'])
+        err = _manage_error(request, target=userToEdit, new_role=role)
+        if err:
+            return _deny(err)
         
         userToEdit.name = name
         userToEdit.username = username
@@ -79,6 +123,11 @@ class UsersViewset(viewsets.ModelViewSet):
         กลายเป็น "ไม่รู้ใครขาย") เดิมโค้ดไม่ได้ดักจับ error นี้ไว้ ทำให้กลายเป็น 500 เฉยๆ
         ไม่บอกสาเหตุจริงให้ผู้ใช้เห็น ตอนนี้ดักจับแล้วส่ง error message ที่อ่านเข้าใจได้แทน
         """
+        # 🔒 ลบพนักงาน = เฉพาะ adm (ตรงกับปุ่มลบในหน้าพนักงาน) และห้ามลบตัวเอง
+        if _role(request.user) not in ADMIN_ROLES:
+            return _deny('เฉพาะผู้จัดการเท่านั้นที่สามารถลบได้')
+        if str(kwargs.get('pk')) == str(request.user.pk):
+            return Response({'success': False, 'message': 'ไม่สามารถลบตัวเองได้'}, status=status.HTTP_400_BAD_REQUEST)
         try:
             return super().destroy(request, *args, **kwargs)
         except ProtectedError:
@@ -102,6 +151,9 @@ class UsersViewset(viewsets.ModelViewSet):
         POST /employees/{id}/toggle_active/
         """
         userToToggle = self.get_object()
+        err = _manage_error(request, target=userToToggle)
+        if err:
+            return _deny(err)
 
         # กันปิดการใช้งานตัวเอง (จะ login เข้าระบบไม่ได้อีกทันที)
         if userToToggle.pk == request.user.pk:

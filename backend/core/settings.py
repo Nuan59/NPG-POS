@@ -77,6 +77,12 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
+    # ✅ body ต้องเป็น JSON object - ส่ง list / ข้อความมา = 400 (เดิมหลาย endpoint พังเป็น 500)
+    'DEFAULT_PARSER_CLASSES': (
+        'api.parsers.ObjectJSONParser',
+        'rest_framework.parsers.FormParser',
+        'rest_framework.parsers.MultiPartParser',
+    ),
 }
 
 SIMPLE_JWT = {
@@ -103,6 +109,7 @@ MIDDLEWARE = [
     "api.activity.ActivityLogMiddleware",
     # ✅ บัญชีผู้ตรวจสอบ (role=mon) ดูได้อย่างเดียว - กดได้แค่ รับเงิน / อนุมัติจ่าย
     "api.middleware.ReadOnlyRoleMiddleware.ReadOnlyRoleMiddleware",
+    "api.middleware.MenuPermissionMiddleware.MenuPermissionMiddleware",
 ]
 
 ROOT_URLCONF = "core.urls"

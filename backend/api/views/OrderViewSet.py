@@ -14,6 +14,8 @@ from django.db import transaction
 from datetime import datetime, timedelta, date
 from rest_framework.permissions import AllowAny
 from django.db import connection
+from decimal import InvalidOperation
+from django.core.exceptions import ValidationError as DjangoValidationError
 
 
 # ================== เช็คลิสต์หลังขาย ==================
@@ -565,9 +567,11 @@ class OrderViewSet(viewsets.ModelViewSet):
                     order_to_edit.npg_period = request.data.get('npg_period') or None
 
                 # แก้ไขราคารถ
-                bike_to_edit = order_to_edit.bikes.all()[0]
-                bike_to_edit.sale_price = request.data.get('bikePrice', bike_to_edit.sale_price)
-                bike_to_edit.save()
+                # (ใบขายที่ไม่มีรถผูกอยู่ เช่น รถถูกลบไปแล้ว → ข้าม ไม่ให้พังเป็น 500)
+                bike_to_edit = order_to_edit.bikes.first()
+                if bike_to_edit is not None:
+                    bike_to_edit.sale_price = request.data.get('bikePrice', bike_to_edit.sale_price)
+                    bike_to_edit.save()
 
                 # แก้ไขค่าใช้จ่ายเพิ่มเติม
                 for old_fee in order_to_edit.additional_fees.all():
@@ -605,6 +609,12 @@ class OrderViewSet(viewsets.ModelViewSet):
                 'status': 'error',
                 'message': 'ไม่พบรายการขายที่ต้องการแก้ไข'
             }, status=404)
+        except (ValueError, TypeError, KeyError, DjangoValidationError, InvalidOperation) as e:
+            # ✅ ข้อมูลที่ส่งมาผิด (เช่น ส่วนลด/ราคาไม่ใช่ตัวเลข, ค่าใช้จ่ายไม่มีรายละเอียด) → 400 ไม่ใช่ 500
+            return Response({
+                'status': 'error',
+                'message': f'ข้อมูลไม่ถูกต้อง: {str(e)}'
+            }, status=400)
         except Exception as e:
             print(f"❌ Error in update: {str(e)}")
             return Response({
