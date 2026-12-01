@@ -93,4 +93,6 @@ class BaseTestCase(TestCase):
         tax_invoices._ready = False
         from api import input_tax
         input_tax._ready = False
+        import importlib
+        importlib.import_module("api.views.OrderViewSet")._checklist_ready = False
         super().setUp()

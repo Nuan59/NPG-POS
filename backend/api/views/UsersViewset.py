@@ -13,10 +13,12 @@ class UsersViewset(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     
     def create(self, request):
-        name = request.data['name']
-        username = request.data['username']
-        password = request.data['password']
-        role = request.data['role']
+        name = (request.data.get('name') or '').strip()
+        username = (request.data.get('username') or '').strip()
+        password = request.data.get('password') or ''
+        role = request.data.get('role')
+        if not name or not username or not password:
+            return Response({'success': False, 'message': 'กรุณาใส่ชื่อ ชื่อผู้ใช้ และรหัสผ่าน'}, status=400)
         if role not in ('adm', 'emp', 'mon'):
             return Response({'success': False, 'message': 'ตำแหน่งไม่ถูกต้อง'}, status=400)
         # ✅ บันทึก permissions เฉพาะ role="emp" (adm เข้าได้ทุกหน้าอยู่แล้วไม่ต้องเก็บ)
@@ -39,10 +41,12 @@ class UsersViewset(viewsets.ModelViewSet):
             return Response({'success': False, 'message': "username already exists"}, status=400)
 
     def update(self, request, **kwargs):
-        name = request.data['name']
-        username = request.data['username']
-        password = request.data['password']
-        role = request.data['role']
+        name = (request.data.get('name') or '').strip()
+        username = (request.data.get('username') or '').strip()
+        password = request.data.get('password') or ''
+        role = request.data.get('role')
+        if not name or not username:
+            return Response({'success': False, 'message': 'กรุณาใส่ชื่อ และชื่อผู้ใช้'}, status=400)
         if role not in ('adm', 'emp', 'mon'):
             return Response({'success': False, 'message': 'ตำแหน่งไม่ถูกต้อง'}, status=400)
 

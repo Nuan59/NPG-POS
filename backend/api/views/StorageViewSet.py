@@ -28,8 +28,15 @@ class StorageViewSet(viewsets.ModelViewSet):
     def transfer(self, request):
         """Transfer bikes between storages"""
 
-        destinationId = request.data['destination']
-        originId = request.data['origin']
+        destinationId = request.data.get('destination')
+        originId = request.data.get('origin')
+        bikes = request.data.get('bikes')
+        if not destinationId or not originId or not isinstance(bikes, list) or not bikes:
+            return Response({'message': 'กรุณาเลือกคลังต้นทาง คลังปลายทาง และรถที่จะย้าย'}, status=400)
+        try:
+            destinationId, originId = int(destinationId), int(originId)
+        except (TypeError, ValueError):
+            return Response({'message': 'คลังไม่ถูกต้อง'}, status=400)
 
         destinationStorage = get_object_or_404(Storage, pk=destinationId)
         originStorage = get_object_or_404(Storage, pk=originId)
@@ -41,7 +48,7 @@ class StorageViewSet(viewsets.ModelViewSet):
 
         errors = []
 
-        for bikeId in request.data['bikes']:
+        for bikeId in bikes:
             try:
                 bike = Bike.objects.get(pk=bikeId)
                 bike.storage_place = destinationStorage

@@ -1,5 +1,5 @@
 from decimal import Decimal, InvalidOperation
-from datetime import date
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 import traceback
 
@@ -308,6 +308,13 @@ class CashflowViewSet(viewsets.ViewSet):
             date_str = data.get("date")
             if not date_str:
                 return Response({"error": "ต้องระบุ date"}, status=status.HTTP_400_BAD_REQUEST)
+            try:
+                datetime.strptime(str(date_str), "%Y-%m-%d")
+            except ValueError:
+                return Response({"error": "วันที่ไม่ถูกต้อง (YYYY-MM-DD)"}, status=status.HTTP_400_BAD_REQUEST)
+            for key in ("cashRows", "transferRows"):
+                if data.get(key) is not None and not isinstance(data.get(key), list):
+                    return Response({"error": f"{key} ต้องเป็นรายการ"}, status=status.HTTP_400_BAD_REQUEST)
 
             counted_amount_raw = data.get("countedAmount")
             if counted_amount_raw in ("", None):
@@ -346,6 +353,13 @@ class CashflowViewSet(viewsets.ViewSet):
             date_str = data.get("date")
             if not date_str:
                 return Response({"error": "ต้องระบุ date"}, status=status.HTTP_400_BAD_REQUEST)
+            try:
+                datetime.strptime(str(date_str), "%Y-%m-%d")
+            except ValueError:
+                return Response({"error": "วันที่ไม่ถูกต้อง (YYYY-MM-DD)"}, status=status.HTTP_400_BAD_REQUEST)
+            for key in ("cashRows", "transferRows"):
+                if data.get(key) is not None and not isinstance(data.get(key), list):
+                    return Response({"error": f"{key} ต้องเป็นรายการ"}, status=status.HTTP_400_BAD_REQUEST)
 
             # ผู้ใช้ปัจจุบัน (เผื่อแถวไหนไม่ได้แนบ createdBy มาจาก frontend ให้ fallback มาใช้อันนี้)
             try:

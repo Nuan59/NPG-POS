@@ -44,7 +44,33 @@ def _user_label(user):
     return getattr(user, 'name', '') or getattr(user, 'username', '') or ''
 
 
+_checklist_ready = False
+
+
+def _ensure_checklist_table():
+    """✅ ตาราง sale_checklist สร้างเองตอนใช้ครั้งแรก (ไม่ต้องเปิด /dev/create-sale-checklist-table/)"""
+    global _checklist_ready
+    if _checklist_ready:
+        return
+    pg = connection.vendor == "postgresql"
+    with connection.cursor() as cursor:
+        cursor.execute(f"""
+            CREATE TABLE IF NOT EXISTS sale_checklist (
+                id {'BIGSERIAL PRIMARY KEY' if pg else 'INTEGER PRIMARY KEY AUTOINCREMENT'},
+                order_id BIGINT NOT NULL,
+                item_key VARCHAR(50) NOT NULL,
+                value VARCHAR(10) NOT NULL DEFAULT 'done',
+                checked_by VARCHAR(255) NOT NULL DEFAULT '',
+                checked_at {'TIMESTAMPTZ' if pg else 'TIMESTAMP'} NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (order_id, item_key)
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS sale_checklist_order_idx ON sale_checklist (order_id)")
+    _checklist_ready = True
+
+
 def _checklist_rows(order_id):
+    _ensure_checklist_table()
     with connection.cursor() as cursor:
         cursor.execute(
             "SELECT item_key, value, checked_by, checked_at FROM sale_checklist WHERE order_id = %s",
@@ -319,8 +345,21 @@ class OrderViewSet(viewsets.ModelViewSet):
         - down_payment_interest_rate: ดอกเบี้ยผ่อนดาวน์ (%/เดือน)
         - down_payment_per_remaining_installment: ค่างวดถัดไป (งวดที่ 2 เป็นต้นไป)
         """
+        # ✅ ข้อมูลไม่ครบ/ผิด → 400 บอกว่าผิดตรงไหน (เดิมพังเป็น 500)
         try:
-            customer = Customer.objects.filter(pk=request.data["customer"])[0]
+            customer = Customer.objects.filter(pk=int(request.data.get("customer"))).first()
+        except (TypeError, ValueError):
+            customer = None
+        if customer is None:
+            return Response({'status': 'error', 'message': 'กรุณาเลือกลูกค้า'}, status=400)
+        for f in ('down_payment', 'discount', 'deposit', 'sale_price'):
+            try:
+                float(request.data.get(f, 0) or 0)
+            except (TypeError, ValueError):
+                return Response({'status': 'error', 'message': f'{f} ต้องเป็นตัวเลข'}, status=400)
+        if not isinstance(request.data.get('additional_fees', []) or [], list):
+            return Response({'status': 'error', 'message': 'additional_fees ต้องเป็นรายการ'}, status=400)
+        try:
 
             # รับข้อมูลจาก Frontend
             additional_fees_total = sum([float(fee.get('amount', 0)) for fee in request.data.get('additional_fees', [])])
@@ -739,6 +778,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         DELETE /order/{id}/checklist/?item_key=xxx            -> เอาติ๊กออก (adm เท่านั้น)
         ถ้ากดจบรายการไปแล้ว บรรทัด "เช็คลิสต์ขาด" ในหมายเหตุจะอัปเดตตามทุกครั้ง
         """
+        _ensure_checklist_table()
         order = self.get_object()
 
         if request.method == 'POST':
@@ -754,7 +794,7 @@ class OrderViewSet(viewsets.ModelViewSet):
                 cursor.execute(
                     """
                     INSERT INTO sale_checklist (order_id, item_key, value, checked_by, checked_at)
-                    VALUES (%s, %s, %s, %s, NOW())
+                    VALUES (%s, %s, %s, %s, CURRENT_TIMESTAMP)
                     ON CONFLICT (order_id, item_key) DO NOTHING
                     """,
                     [order.id, item_key, value, _user_label(request.user)],
@@ -783,6 +823,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         กด "จบรายการ" = ตัดขายจริง - จบได้แม้เช็คไม่ครบ แต่จะเขียนข้อที่ขาดลงหมายเหตุของออเดอร์
         POST /order/{id}/checklist_finish/
         """
+        _ensure_checklist_table()
         order = self.get_object()
         was_pending = order.sale_status == 'pending'
         with transaction.atomic():
@@ -795,7 +836,7 @@ class OrderViewSet(viewsets.ModelViewSet):
                 cursor.execute(
                     """
                     INSERT INTO sale_checklist (order_id, item_key, value, checked_by, checked_at)
-                    VALUES (%s, %s, 'done', %s, NOW())
+                    VALUES (%s, %s, 'done', %s, CURRENT_TIMESTAMP)
                     ON CONFLICT (order_id, item_key) DO NOTHING
                     """,
                     [order.id, CHECKLIST_FINISHED_KEY, _user_label(request.user)],

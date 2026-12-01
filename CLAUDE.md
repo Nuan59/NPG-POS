@@ -17,6 +17,9 @@
 
 - backend: `cd backend && python manage.py test api.tests --settings=core.test_settings`
 - frontend: `cd frontend && npm run build`
+- ทั้งระบบในคำสั่งเดียว: `bash scripts/check_all.sh` (backend check + test + frontend build)
+- เช็คทุก route อัตโนมัติ: `api/tests/test_routes_smoke.py` (ไม่ล็อกอินต้องโดนปฏิเสธ / ทุก role เปิดได้ไม่พัง / ข้อมูลผิดต้องได้ 400 ไม่ใช่ 500) - route ใหม่ถูกเช็คเอง
+- เช็คระบบจริงหลัง deploy (GET อย่างเดียว): `python scripts/check_live.py https://<backend> --user <adm>`
 - GitHub Actions (`.github/workflows/ci.yml`) รันทั้งสองอย่างทุก push
 
 ## ข้อควรรู้

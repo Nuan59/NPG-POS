@@ -635,13 +635,7 @@ class CashHandoverViewSet(viewsets.ViewSet):
 
     @action(detail=False, methods=['post'])
     def submit(self, request):
-        wanted = request.data.get('items') or []
-        keys = set()
-        for it in wanted:
-            try:
-                keys.add((str(it.get('source')), int(it.get('source_id'))))
-            except (TypeError, ValueError):
-                continue
+        keys = set(_parse_keys(request.data.get('items') if isinstance(request.data.get('items'), list) else []))
         if not keys:
             return Response({'error': 'กรุณาเลือกรายการที่จะส่งอย่างน้อย 1 รายการ'}, status=status.HTTP_400_BAD_REQUEST)
 
