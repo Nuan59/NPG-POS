@@ -17,6 +17,7 @@ import OrderFee from "./shared/OrderFee";
 import OrderGiftDialog from "./shared/OrderGiftDialog";
 import OrderGift from "./shared/OrderGift";
 import TransactionTypeTabs from "./shared/TransactionTypeTabs";
+import { useEmployeePermissions } from "@/app/hooks/useEmployeePermissions";
 import {
   FinanceProvider,
   NpgPeriod,
@@ -71,6 +72,13 @@ const OrderCard = () => {
 
   // ✅ ประเภทธุรกรรม - ขาย / ซ่อม / ต่อภาษี+พรบ / อื่นๆ
   const [transactionType, setTransactionType] = useState<TransactionType>("ขาย");
+  // 🔒 ไม่มีสิทธิ์ "ขาย" → ซ่อนแท็บขาย (backend ไม่ให้สร้างใบขายอยู่แล้ว) เริ่มที่แท็บซ่อม
+  const { loaded: permsLoaded, canAccess } = useEmployeePermissions();
+  const canSell = !permsLoaded || canAccess("sale");
+  const defaultType: TransactionType = canSell ? "ขาย" : "ซ่อม";
+  useEffect(() => {
+    if (!canSell && transactionType === "ขาย") setTransactionType("ซ่อม");
+  }, [canSell, transactionType]);
   const [otherTransactionDetail, setOtherTransactionDetail] = useState<string>("");
 
   // ✅ ฟอร์มแบบง่ายสำหรับ ซ่อม / ต่อภาษี+พรบ / อื่นๆ (ไม่มีไฟแนนซ์)
@@ -231,7 +239,7 @@ const OrderCard = () => {
   // state ในการ์ดนี้ (ราคาขาย/มัดจำ/รายการซ่อม/รูปแบบชำระ ฯลฯ) เดิมค้างไปออเดอร์ถัดไป
   const resetAll = () => {
     resetOrder();
-    setTransactionType("ขาย");
+    setTransactionType(defaultType);
     setOtherTransactionDetail("");
     setServiceItems([]);
     setServiceDetail("");
@@ -366,6 +374,7 @@ const OrderCard = () => {
           onChange={handleTransactionTypeChange}
           otherDetail={otherTransactionDetail}
           onOtherDetailChange={setOtherTransactionDetail}
+          hidden={canSell ? [] : ["ขาย"]}
         />
 
         {/* 1. ลูกค้า */}

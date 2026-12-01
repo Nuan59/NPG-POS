@@ -8,6 +8,8 @@ interface TransactionTypeTabsProps {
   onChange: (type: TransactionType) => void;
   otherDetail: string;
   onOtherDetailChange: (value: string) => void;
+  /** แท็บที่ไม่มีสิทธิ์ใช้ (เช่น ขาย สำหรับพนักงานที่ไม่มีสิทธิ์ขาย) */
+  hidden?: TransactionType[];
 }
 
 // ชื่อบนแท็บ (ย่อให้พอดีช่อง - ค่าที่บันทึกยังเป็นชื่อเต็มเหมือนเดิม)
@@ -23,11 +25,12 @@ const TAB_LABEL: Record<TransactionType, string> = {
  * แท็บเลือกประเภทธุรกรรม: ขาย / ซ่อม / ต่อภาษี+พรบ / อื่นๆ
  * เลือก "อื่นๆ" จะโผล่ช่องกรอกรายละเอียดเพิ่มเติม
  */
-const TransactionTypeTabs = ({ value, onChange, otherDetail, onOtherDetailChange }: TransactionTypeTabsProps) => {
+const TransactionTypeTabs = ({ value, onChange, otherDetail, onOtherDetailChange, hidden = [] }: TransactionTypeTabsProps) => {
+  const types = TRANSACTION_TYPES.filter((t) => !hidden.includes(t));
   return (
     <div className="mb-1">
-      <div className="grid grid-cols-5 gap-0.5 bg-slate-200/70 rounded-xl p-1">
-        {TRANSACTION_TYPES.map((type) => (
+      <div className="grid gap-0.5 bg-slate-200/70 rounded-xl p-1" style={{ gridTemplateColumns: `repeat(${types.length}, minmax(0, 1fr))` }}>
+        {types.map((type) => (
           <button
             key={type}
             type="button"
