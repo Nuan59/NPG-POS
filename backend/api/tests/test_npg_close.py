@@ -75,3 +75,39 @@ class CloseAccountTests(BaseTestCase):
         rows = CashflowEntry.objects.filter(auto_source="npg_payment", auto_source_id=r.data["payment_id"])
         self.assertEqual(sorted(e.income for e in rows), [Decimal("10000"), Decimal("20000")])
         self.assertEqual(income(r.data["payment_id"]), Decimal("30000"))
+
+
+class CloseWithLateFeeTests(BaseTestCase):
+    """ปิดบัญชี: กรอกยอดที่ลูกค้าจ่ายเอง + หมายเหตุ + เก็บ/ละเว้นค่าปรับ"""
+
+    def setUp(self):
+        super().setUp()
+        self.staff = make_user("staff", "emp")
+        self.acc = make_npg_account(installment_amount=3000, count=10, overdue_days=10)  # ระบบคิดค่าปรับ 500
+
+    def close(self, **body):
+        return client_for(self.staff).post(f"/npg/accounts/{self.acc.id}/close_account/",
+                                           {"payment_method": "เงินสด", **body}, format="json")
+
+    def test_custom_amount_fee_and_note(self):
+        r = self.close(close_amount=25000, late_fee=300, note="ลูกค้าขอลด")
+        self.assertEqual(r.status_code, 200, r.content)
+        p = NPGPayment.objects.get(pk=r.data["payment_id"])
+        self.assertEqual((float(p.amount_paid), float(p.late_fee)), (25000, 300))
+        self.assertTrue(p.note.startswith("ปิดบัญชี"))
+        self.assertIn("ลูกค้าขอลด", p.note)
+        self.assertIn("ละเว้นค่าปรับ 200", p.note)
+        self.assertEqual(income(p.id), Decimal("25300"))  # รายรับ = ยอดปิด + ค่าปรับที่เก็บจริง
+        self.assertEqual(r.data["receipt"]["total"], 25300)
+        acc = NPGAccount.objects.get(pk=self.acc.id)
+        self.assertEqual((acc.status, float(acc.remaining_balance)), ("closed", 0))
+
+    def test_waive_fee(self):
+        r = self.close(close_amount=25000, late_fee=0)
+        p = NPGPayment.objects.get(pk=r.data["payment_id"])
+        self.assertEqual(float(p.late_fee), 0)
+        self.assertIn("ละเว้นค่าปรับ 500", p.note)
+        self.assertEqual(income(p.id), Decimal("25000"))
+
+    def test_bad_fee(self):
+        self.assertEqual(self.close(close_amount=25000, late_fee=-1).status_code, 400)

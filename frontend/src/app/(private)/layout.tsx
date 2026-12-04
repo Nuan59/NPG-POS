@@ -6,6 +6,7 @@ import PageViewLogger from "@/components/global/PageViewLogger";
 import OrderProvider from "@/context/OrderContext";
 import IssueLoginNotification from "@/components/global/IssueLoginNotification";
 import TaskLoginNotification from "@/components/global/TaskLoginNotification";
+import CashHandoverAlert from "@/components/global/CashHandoverAlert";
 import DailyCloseBar from "@/components/global/DailyCloseBar";
 import AnnouncementBar from "@/components/global/AnnouncementBar";
 import PermissionGuard from "@/components/global/PermissionGuard";
@@ -23,6 +24,8 @@ export default function PrivateLayout({
 				    วางไว้ที่ layout นี้เพราะครอบทุกหน้าหลัง login ไม่ว่าจะเข้าหน้าไหนก่อนก็ทำงาน */}
 				<IssueLoginNotification />
 				<TaskLoginNotification />
+				{/* ✅ adm: แจ้งเตือนทันทีเมื่อมีคนกดส่งเงิน */}
+				<CashHandoverAlert />
 				{/* ✅ แถบปิดร้าน (ส่งเงิน / รายรับ-รายจ่าย / note ปิดร้าน) - ขึ้นเฉพาะพนักงาน ช่วงก่อนปิดร้าน */}
 				<DailyCloseBar />
 				<PageViewLogger />
