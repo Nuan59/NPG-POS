@@ -452,11 +452,11 @@ const NPGCustomerDetail = ({ customerId }: NPGCustomerDetailProps) => {
       toast.error(`ยอดที่ลูกค้าจ่ายต้องมากกว่า 0 และไม่เกินหนี้คงเหลือ ${account.remaining_balance.toLocaleString()} ฿`);
       return;
     }
-    if (closeFee === "" || isNaN(parseFloat(closeFee)) || parseFloat(closeFee) < 0) {
-      toast.error("เลือกว่าจะเก็บค่าปรับหรือละเว้น");
+    if (closeFee !== "" && (isNaN(parseFloat(closeFee)) || parseFloat(closeFee) < 0)) {
+      toast.error("ค่าปรับไม่ถูกต้อง");
       return;
     }
-    if (splitInvalid(closeMethod, closeCash, payAmount + parseFloat(closeFee))) {
+    if (splitInvalid(closeMethod, closeCash, payAmount + (parseFloat(closeFee) || 0))) {
       toast.error("แบ่งจ่าย: ใส่ยอดเงินสดให้น้อยกว่ายอดปิดบัญชี");
       return;
     }
@@ -837,7 +837,7 @@ const NPGCustomerDetail = ({ customerId }: NPGCustomerDetailProps) => {
               setCloseCheck("");
               setCloseCash("");
               setCloseInput(String(closeAccountAmount));
-              setCloseFee(estLateFee > 0 ? "" : "0");
+              setCloseFee(String(estLateFee > 0 ? estLateFee : 0));
               setCloseNote("");
               setIsCloseAccountDialogOpen(true);
             }}
@@ -1296,28 +1296,15 @@ const NPGCustomerDetail = ({ customerId }: NPGCustomerDetailProps) => {
                     </p>
                   </div>
 
-                  {/* ✅ ค่าปรับล่าช้า - ร้านเลือกเก็บ / ละเว้น / เก็บบางส่วน */}
-                  {estLateFee > 0 ? (
-                    <div className="rounded-lg border border-red-200 bg-red-50 p-3 space-y-2">
-                      <p className="text-sm text-red-700 flex items-center gap-1.5">
-                        <AlertCircle size={15} /> มีค่าปรับล่าช้า <b>{estLateFee.toLocaleString()} ฿</b> เก็บด้วยไหม?
-                      </p>
-                      <div className="grid grid-cols-2 gap-2">
-                        {[["0", "ละเว้นค่าปรับ"], [String(estLateFee), `เก็บ ${estLateFee.toLocaleString()} ฿`]].map(([v, l]) => (
-                          <button key={v} type="button" onClick={() => setCloseFee(v)}
-                            className={`rounded-lg border px-3 py-2 text-sm ${closeFee === v ? "bg-[#1e2432] text-white border-[#1e2432]" : "bg-white border-slate-200"}`}>
-                            {l}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-[#7A7A7A] shrink-0">หรือเก็บบางส่วน</span>
-                        <Input type="number" inputMode="decimal" placeholder="ใส่ค่าปรับที่เก็บจริง" className="bg-white h-9"
-                          value={closeFee !== "0" && closeFee !== String(estLateFee) ? closeFee : ""}
-                          onChange={(e) => setCloseFee(e.target.value)} />
-                      </div>
+                  {/* ✅ ค่าปรับล่าช้า - ใส่ยอดที่เก็บจริง (ค่าตั้งต้น = ที่ระบบคิด, ไม่เก็บ = 0) */}
+                  {estLateFee > 0 && (
+                    <div className="space-y-1">
+                      <Label htmlFor="npg-close-fee">ค่าปรับล่าช้า (฿)</Label>
+                      <Input id="npg-close-fee" type="number" inputMode="decimal" min={0} value={closeFee}
+                        onChange={(e) => setCloseFee(e.target.value)} />
+                      <p className="text-xs text-[#7A7A7A]">ระบบคิด {estLateFee.toLocaleString()} ฿ · ไม่เก็บใส่ 0</p>
                     </div>
-                  ) : null}
+                  )}
 
                   <div className="space-y-2">
                     <Label>วิธีการชำระ <span className="text-red-500">*</span></Label>
@@ -1354,7 +1341,7 @@ const NPGCustomerDetail = ({ customerId }: NPGCustomerDetailProps) => {
             </Button>
             <Button
               onClick={handleCloseAccount}
-              disabled={isClosingAccount || !closeMethod || closeFee === "" || !(parseFloat(closeInput) > 0)}
+              disabled={isClosingAccount || !closeMethod || !(parseFloat(closeInput) > 0)}
               className="bg-[#F26B1D] hover:bg-[#d95c14] text-white"
             >
               {isClosingAccount ? (
