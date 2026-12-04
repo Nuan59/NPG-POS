@@ -37,7 +37,7 @@ const SalesReportPrintPage = async ({ searchParams }: SalesReportPrintPageProps)
 
   const filteredOrders = (Array.isArray(orders) ? orders : []).filter((order) => {
     if (!order.sale_date) return false;
-    const d = new Date(order.sale_date);
+    const d = new Date(order.sale_date!);
     const orderYear = String(d.getFullYear());
     const orderMonth = MONTHS[d.getMonth()];
 
@@ -49,7 +49,7 @@ const SalesReportPrintPage = async ({ searchParams }: SalesReportPrintPageProps)
   // ✅ ตารางรายเดือน (ยอดรวม / รถใหม่ / รถมือสอง)
   const monthlyMap = new Map<string, { total: number; new: number; pre_owned: number }>();
   for (const order of filteredOrders) {
-    const month = MONTHS[new Date(order.sale_date).getMonth()];
+    const month = MONTHS[new Date(order.sale_date!).getMonth()];
     if (!monthlyMap.has(month)) monthlyMap.set(month, { total: 0, new: 0, pre_owned: 0 });
     const row = monthlyMap.get(month)!;
     for (const bike of order.bikes || []) {
@@ -73,7 +73,7 @@ const SalesReportPrintPage = async ({ searchParams }: SalesReportPrintPageProps)
           : bikes.length === 1
           ? bikes[0].model_name
           : `${bikes[0].model_name} +${bikes.length - 1} คัน`;
-      const d = new Date(order.sale_date);
+      const d = new Date(order.sale_date!);
       return {
         date: d.toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }),
         dateSort: d.getTime(),

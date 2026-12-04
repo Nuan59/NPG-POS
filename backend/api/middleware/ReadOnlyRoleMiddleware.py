@@ -7,6 +7,7 @@
   - รับเงิน / ยอดไม่ตรง   POST /cash-handover/<id>/receive/
   - อนุมัติ / ไม่อนุมัติจ่าย  POST /expense-requests/<id>/approve/  และ  /reject/
   - ล็อกอิน / ต่ออายุ token
+  - บันทึกการเปิดหน้า  POST /activity-logs/view/  (แค่เก็บประวัติ ไม่แก้ข้อมูล - เดิมถูกบล็อก ทำให้มี error 403 ทุกหน้า)
 
 กันที่ชั้นนี้ชั้นเดียวครอบทุก API (ไม่ต้องไปไล่แก้ทุก ViewSet และ endpoint ใหม่ที่เพิ่มในอนาคตก็ถูกกันอัตโนมัติ)
 """
@@ -20,6 +21,7 @@ ALLOWED_WRITES = [
     re.compile(r"^/cash-handover/\d+/receive/?$"),
     re.compile(r"^/expense-requests/\d+/(approve|reject)/?$"),
     re.compile(r"^/(login|auth/token|auth/token/refresh|auth/logout)/?$"),
+    re.compile(r"^/activity-logs/view/?$"),
 ]
 
 

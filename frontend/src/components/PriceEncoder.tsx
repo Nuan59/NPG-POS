@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { encodePrice, decodePrice } from "@/util/PriceDecoder";
+import { encodePrice, decodePrice } from "@/services/PriceDecoder";
 
 interface PriceEncoderProps {
   value: string;

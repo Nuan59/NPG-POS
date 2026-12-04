@@ -103,7 +103,7 @@ export default function NPGTable({
   const router = useRouter();
 
   // ✅ ใช้ is_overdue (คำนวณสดจากวันที่จริงฝั่ง backend) แทนการเชื่อ status ที่อาจยังไม่ถูกอัปเดต
-  const isOverdueOf = (a: NPGAccount) => a.status === "overdue" || a.is_overdue === true;
+  const isOverdueOf = (a: NPGAccount) => (typeof a.is_overdue === "boolean" ? a.is_overdue : a.status === "overdue");
 
   // 🔒 หนี้เสีย (เกิน 90 วัน) แสดงเฉพาะ admin - พนักงานเห็นเป็น "เกินกำหนด"
   const statusKeyOf = (a: NPGAccount) =>

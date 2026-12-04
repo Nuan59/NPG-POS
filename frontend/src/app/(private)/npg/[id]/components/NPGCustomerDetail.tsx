@@ -248,6 +248,10 @@ const NPGCustomerDetail = ({ customerId }: NPGCustomerDetailProps) => {
   const [closeAccountAmount, setCloseAccountAmount] = useState<number>(0);
   // ✅ วิธีชำระตอนปิดบัญชี - ต้องกดเลือกเอง (เดิมไม่มีให้เลือก → ยอดปิดบัญชีไม่ลงรายรับ-รายจ่าย)
   const [closeMethod, setCloseMethod] = useState<string>("");
+  // ✅ ยอดที่ลูกค้าจ่ายจริง (แก้ได้ - ค่าตั้งต้น = ยอดที่ระบบคำนวณ) / ค่าปรับ ("" = ยังไม่เลือก, "0" = ละเว้น) / หมายเหตุ
+  const [closeInput, setCloseInput] = useState<string>("");
+  const [closeFee, setCloseFee] = useState<string>("0");
+  const [closeNote, setCloseNote] = useState<string>("");
   const [closeBank, setCloseBank] = useState<string>("");
   const [closeCheck, setCloseCheck] = useState<string>("");
   const [closeCash, setCloseCash] = useState<string>("");
@@ -443,7 +447,16 @@ const NPGCustomerDetail = ({ customerId }: NPGCustomerDetailProps) => {
       toast.error("กรุณาเลือกวิธีชำระ");
       return;
     }
-    if (splitInvalid(closeMethod, closeCash, closeAccountAmount)) {
+    const payAmount = parseFloat(closeInput);
+    if (!(payAmount > 0) || payAmount > account.remaining_balance + 0.5) {
+      toast.error(`ยอดที่ลูกค้าจ่ายต้องมากกว่า 0 และไม่เกินหนี้คงเหลือ ${account.remaining_balance.toLocaleString()} ฿`);
+      return;
+    }
+    if (closeFee !== "" && (isNaN(parseFloat(closeFee)) || parseFloat(closeFee) < 0)) {
+      toast.error("ค่าปรับไม่ถูกต้อง");
+      return;
+    }
+    if (splitInvalid(closeMethod, closeCash, payAmount + (parseFloat(closeFee) || 0))) {
       toast.error("แบ่งจ่าย: ใส่ยอดเงินสดให้น้อยกว่ายอดปิดบัญชี");
       return;
     }
@@ -458,7 +471,9 @@ const NPGCustomerDetail = ({ customerId }: NPGCustomerDetailProps) => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          close_amount: closeAccountAmount,
+          close_amount: parseFloat(closeInput),
+          late_fee: parseFloat(closeFee) || 0,
+          note: closeNote.trim(),
           payment_method: closeMethod,
           transfer_bank: closeMethod === "เงินโอน" || closeMethod === "แบ่งจ่าย" ? closeBank : "",
           check_number: closeMethod === "เช็ค" ? closeCheck : "",
@@ -685,12 +700,15 @@ const NPGCustomerDetail = ({ customerId }: NPGCustomerDetailProps) => {
   const estLateFee = Number(account.estimated_late_fee || 0);
 
   // ✅ ใช้ is_overdue จาก backend ก่อนเสมอ (คำนวณสดจากวันที่จริง) มี fallback เทียบวันที่เองเผื่อ field ไม่มา
+  // ✅ เกณฑ์เดียวกับ backend: "เกินกำหนด" = วันครบกำหนดผ่านไปแล้ว (วันครบกำหนดเอง = ยังไม่เกิน)
+  // เทียบเป็นวันที่ตามเวลาไทย (เดิมเทียบกับเวลาปัจจุบัน → วันครบกำหนดหลัง 7 โมงเช้าขึ้นว่าเกินแล้ว)
+  const todayTh = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" }); // YYYY-MM-DD
+  const dueStr = (account.next_payment_date || "").slice(0, 10);
+  const isDueToday = account.status !== "completed" && account.status !== "closed" && !!dueStr && dueStr === todayTh;
   const isOverdue =
-    account.status === "overdue" ||
-    account.is_overdue === true ||
-    (account.status === "active" &&
-      !!account.next_payment_date &&
-      new Date(account.next_payment_date) < new Date());
+    typeof account.is_overdue === "boolean"
+      ? account.is_overdue
+      : (account.status === "active" || account.status === "overdue") && !!dueStr && dueStr < todayTh;
 
   const m = account.metrics;
   // 🔒 หนี้เสียแสดงเฉพาะ admin - พนักงานเห็นเป็น "ค้างชำระ"
@@ -704,6 +722,8 @@ const NPGCustomerDetail = ({ customerId }: NPGCustomerDetailProps) => {
       ? { label: "ปิดบัญชี", cls: "bg-white/20 text-white" }
       : isOverdue
       ? { label: "เกินกำหนดชำระ", cls: "bg-white text-red-700" }
+      : isDueToday
+      ? { label: "ครบกำหนดวันนี้", cls: "bg-amber-300 text-amber-950" }
       : { label: "กำลังชำระ", cls: "bg-emerald-400/20 text-emerald-200" };
 
   const fees = account.fees || [];
@@ -769,7 +789,7 @@ const NPGCustomerDetail = ({ customerId }: NPGCustomerDetailProps) => {
             </p>
           </div>
           <div className="rounded-xl bg-white/[0.07] px-3 py-2.5">
-            <p className="text-xs text-white/65">{isOverdue ? "วันครบกำหนด (เกินแล้ว)" : "วันชำระถัดไป"}</p>
+            <p className="text-xs text-white/65">{isOverdue ? "วันครบกำหนด (เกินแล้ว)" : isDueToday ? "วันครบกำหนด (วันนี้)" : "วันชำระถัดไป"}</p>
             <p className={`text-lg md:text-xl font-bold ${isOverdue ? "text-yellow-200" : ""}`}>
               {fmtDate(account.next_payment_date, { day: "numeric", month: "short", year: "numeric" })}
             </p>
@@ -816,6 +836,9 @@ const NPGCustomerDetail = ({ customerId }: NPGCustomerDetailProps) => {
               setCloseBank("");
               setCloseCheck("");
               setCloseCash("");
+              setCloseInput(String(closeAccountAmount));
+              setCloseFee(String(estLateFee > 0 ? estLateFee : 0));
+              setCloseNote("");
               setIsCloseAccountDialogOpen(true);
             }}
           >
@@ -1241,40 +1264,76 @@ const NPGCustomerDetail = ({ customerId }: NPGCustomerDetailProps) => {
               </p>
             </div>
 
-            <div className="space-y-2 tabular-nums">
-              <div className="flex justify-between">
-                <span className="text-[#7A7A7A]">หนี้คงเหลือ</span>
-                <span className="font-medium">{account.remaining_balance.toLocaleString()} ฿</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#7A7A7A]">ส่วนลดดอกเบี้ย</span>
-                <span className="font-medium text-emerald-600">
-                  {account.remaining_balance - closeAccountAmount > 0 ? "-" : ""}
-                  {Math.max(account.remaining_balance - closeAccountAmount, 0).toLocaleString()} ฿
-                </span>
-              </div>
-              <div className="flex justify-between text-lg font-bold border-t border-dashed pt-2">
-                <span>ยอดชำระปิดบัญชี</span>
-                <span className="text-[#F26B1D]">{closeAccountAmount.toLocaleString()} ฿</span>
-              </div>
-            </div>
+            {(() => {
+              const pay = parseFloat(closeInput) || 0;
+              const fee = closeFee === "" ? 0 : parseFloat(closeFee) || 0;
+              const discount = account.remaining_balance - pay;
+              const received = pay + fee;
+              return (
+                <>
+                  <div className="space-y-1.5 tabular-nums text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-[#7A7A7A]">หนี้คงเหลือ</span>
+                      <span className="font-medium">{account.remaining_balance.toLocaleString()} ฿</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[#7A7A7A]">ยอดปิดที่ระบบคำนวณ</span>
+                      <button type="button" className="font-medium text-[#F26B1D] underline-offset-2 hover:underline"
+                        onClick={() => setCloseInput(String(closeAccountAmount))}>
+                        {closeAccountAmount.toLocaleString()} ฿
+                      </button>
+                    </div>
+                  </div>
 
-            <div className="space-y-2">
-              <Label>วิธีการชำระ <span className="text-red-500">*</span></Label>
-              <PayMethodPicker
-                method={closeMethod} setMethod={setCloseMethod}
-                bank={closeBank} setBank={setCloseBank}
-                check={closeCheck} setCheck={setCloseCheck}
-                cash={closeCash} setCash={setCloseCash}
-                total={closeAccountAmount}
-              />
-            </div>
-            <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 flex items-center justify-between text-sm tabular-nums">
-              <span className="text-[#7A7A7A]">ลงรายรับ (อัตโนมัติ)</span>
-              <b className="text-[#1e2432]">
-                {closeMethod === "เช็ค" ? "เช็ค - ยังไม่ลงรายรับวันนี้" : closeMethod ? `${closeAccountAmount.toLocaleString()} ฿` : "-"}
-              </b>
-            </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="npg-close-amount">ยอดที่ลูกค้าจ่ายปิดบัญชี (฿) <span className="text-red-500">*</span></Label>
+                    <Input id="npg-close-amount" type="number" inputMode="decimal" value={closeInput}
+                      onChange={(e) => setCloseInput(e.target.value)} className="text-lg font-semibold" />
+                    <p className={`text-xs tabular-nums ${discount < 0 ? "text-red-600" : "text-emerald-700"}`}>
+                      {discount < 0
+                        ? "เกินหนี้คงเหลือ"
+                        : `ส่วนลดที่ให้ลูกค้า ${discount.toLocaleString(undefined, { maximumFractionDigits: 2 })} ฿`}
+                    </p>
+                  </div>
+
+                  {/* ✅ ค่าปรับล่าช้า - ใส่ยอดที่เก็บจริง (ค่าตั้งต้น = ที่ระบบคิด, ไม่เก็บ = 0) */}
+                  {estLateFee > 0 && (
+                    <div className="space-y-1">
+                      <Label htmlFor="npg-close-fee">ค่าปรับล่าช้า (฿)</Label>
+                      <Input id="npg-close-fee" type="number" inputMode="decimal" min={0} value={closeFee}
+                        onChange={(e) => setCloseFee(e.target.value)} />
+                      <p className="text-xs text-[#7A7A7A]">ระบบคิด {estLateFee.toLocaleString()} ฿ · ไม่เก็บใส่ 0</p>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <Label>วิธีการชำระ <span className="text-red-500">*</span></Label>
+                    <PayMethodPicker
+                      method={closeMethod} setMethod={setCloseMethod}
+                      bank={closeBank} setBank={setCloseBank}
+                      check={closeCheck} setCheck={setCloseCheck}
+                      cash={closeCash} setCash={setCloseCash}
+                      total={received}
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label htmlFor="npg-close-note">หมายเหตุ</Label>
+                    <Textarea id="npg-close-note" rows={2} value={closeNote} onChange={(e) => setCloseNote(e.target.value)}
+                      placeholder="เช่น ลูกค้าขอส่วนลดเพิ่ม, ร้านละเว้นค่าปรับให้" />
+                  </div>
+
+                  <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 space-y-1 text-sm tabular-nums">
+                    <div className="flex justify-between"><span className="text-[#7A7A7A]">ปิดบัญชี</span><span>{pay.toLocaleString()} ฿</span></div>
+                    {fee > 0 && <div className="flex justify-between"><span className="text-[#7A7A7A]">ค่าปรับ</span><span>{fee.toLocaleString()} ฿</span></div>}
+                    <div className="flex justify-between font-bold border-t border-dashed pt-1">
+                      <span>รับเงินทั้งหมด / ลงรายรับ</span>
+                      <span className="text-[#F26B1D]">{closeMethod === "เช็ค" ? "เช็ค - ยังไม่ลงรายรับ" : `${received.toLocaleString()} ฿`}</span>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
           </div>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setIsCloseAccountDialogOpen(false)} disabled={isClosingAccount}>
@@ -1282,7 +1341,7 @@ const NPGCustomerDetail = ({ customerId }: NPGCustomerDetailProps) => {
             </Button>
             <Button
               onClick={handleCloseAccount}
-              disabled={isClosingAccount || !closeMethod}
+              disabled={isClosingAccount || !closeMethod || !(parseFloat(closeInput) > 0)}
               className="bg-[#F26B1D] hover:bg-[#d95c14] text-white"
             >
               {isClosingAccount ? (

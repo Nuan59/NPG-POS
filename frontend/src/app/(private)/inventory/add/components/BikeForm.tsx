@@ -259,7 +259,7 @@ const BikeForm = ({ storages, bike }: BikeFormProps) => {
           notes: "",
           category: "",
           storage_place: "",
-          wholesale_price: 0,
+          wholesale_price: "", // ช่องโค้ดทุน (ตัวอักษร) - เดิมเป็น 0 ตัวเลข ไม่ตรงกับ schema
           wholesale_price_net: 0,
           sale_price: 0,
         },
@@ -301,7 +301,6 @@ const BikeForm = ({ storages, bike }: BikeFormProps) => {
       if (key === "chassi") {
         const thaiMsg = "เลขตัวถังนี้ถูกใช้แล้ว (กรุณาเปลี่ยนเป็นเลขใหม่)";
         toast.error(thaiMsg);
-        // @ts-expect-error
         form.setError("chassi", { type: "server", message: thaiMsg });
         return;
       }

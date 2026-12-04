@@ -87,7 +87,7 @@ const DeliveryNotePage = async ({ params }: DeliveryNoteParams) => {
     customerName: customerName,
     address: customerAddress,
     phone: customerPhone,
-    date: formatDate(order.sale_date),
+    date: formatDate(order.sale_date || ""),
     vehicles: order.bikes || [],
   };
 

@@ -60,7 +60,7 @@ const EditSale = async ({ params }: EditSaleParams) => {
 
 	const documentID = `${order.id}`.padStart(8, "0");
 
-	const orderBike = order.bikes[0];
+	const orderBike = (order.bikes || [])[0];
 	const data = [
 		{ label: "ยี่ห้อ", data: orderBike.brand },
 		{ label: "ชื่อรุ่น", data: orderBike.model_name },

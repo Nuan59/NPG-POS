@@ -1,4 +1,5 @@
 export interface IEmployeePermissions {
+  [key: string]: boolean;
   sale: boolean;
   inventory: boolean;
   customer: boolean;

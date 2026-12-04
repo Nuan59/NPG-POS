@@ -14,6 +14,8 @@ from django.db import transaction
 from datetime import datetime, timedelta, date
 from rest_framework.permissions import AllowAny
 from django.db import connection
+from decimal import InvalidOperation
+from django.core.exceptions import ValidationError as DjangoValidationError
 
 
 # ================== เช็คลิสต์หลังขาย ==================
@@ -44,7 +46,33 @@ def _user_label(user):
     return getattr(user, 'name', '') or getattr(user, 'username', '') or ''
 
 
+_checklist_ready = False
+
+
+def _ensure_checklist_table():
+    """✅ ตาราง sale_checklist สร้างเองตอนใช้ครั้งแรก (ไม่ต้องเปิด /dev/create-sale-checklist-table/)"""
+    global _checklist_ready
+    if _checklist_ready:
+        return
+    pg = connection.vendor == "postgresql"
+    with connection.cursor() as cursor:
+        cursor.execute(f"""
+            CREATE TABLE IF NOT EXISTS sale_checklist (
+                id {'BIGSERIAL PRIMARY KEY' if pg else 'INTEGER PRIMARY KEY AUTOINCREMENT'},
+                order_id BIGINT NOT NULL,
+                item_key VARCHAR(50) NOT NULL,
+                value VARCHAR(10) NOT NULL DEFAULT 'done',
+                checked_by VARCHAR(255) NOT NULL DEFAULT '',
+                checked_at {'TIMESTAMPTZ' if pg else 'TIMESTAMP'} NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (order_id, item_key)
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS sale_checklist_order_idx ON sale_checklist (order_id)")
+    _checklist_ready = True
+
+
 def _checklist_rows(order_id):
+    _ensure_checklist_table()
     with connection.cursor() as cursor:
         cursor.execute(
             "SELECT item_key, value, checked_by, checked_at FROM sale_checklist WHERE order_id = %s",
@@ -319,8 +347,21 @@ class OrderViewSet(viewsets.ModelViewSet):
         - down_payment_interest_rate: ดอกเบี้ยผ่อนดาวน์ (%/เดือน)
         - down_payment_per_remaining_installment: ค่างวดถัดไป (งวดที่ 2 เป็นต้นไป)
         """
+        # ✅ ข้อมูลไม่ครบ/ผิด → 400 บอกว่าผิดตรงไหน (เดิมพังเป็น 500)
         try:
-            customer = Customer.objects.filter(pk=request.data["customer"])[0]
+            customer = Customer.objects.filter(pk=int(request.data.get("customer"))).first()
+        except (TypeError, ValueError):
+            customer = None
+        if customer is None:
+            return Response({'status': 'error', 'message': 'กรุณาเลือกลูกค้า'}, status=400)
+        for f in ('down_payment', 'discount', 'deposit', 'sale_price'):
+            try:
+                float(request.data.get(f, 0) or 0)
+            except (TypeError, ValueError):
+                return Response({'status': 'error', 'message': f'{f} ต้องเป็นตัวเลข'}, status=400)
+        if not isinstance(request.data.get('additional_fees', []) or [], list):
+            return Response({'status': 'error', 'message': 'additional_fees ต้องเป็นรายการ'}, status=400)
+        try:
 
             # รับข้อมูลจาก Frontend
             additional_fees_total = sum([float(fee.get('amount', 0)) for fee in request.data.get('additional_fees', [])])
@@ -494,11 +535,18 @@ class OrderViewSet(viewsets.ModelViewSet):
 
                 new_total = 0
             
-                # แก้ไขฟิลด์เดี่ยว
-                order_to_edit.notes = request.data.get('notes', '')
-                order_to_edit.payment_method = request.data.get('paymentMethod', '')  # ประเภทการซื้อ
-                order_to_edit.discount = request.data.get('discount', 0)
-                order_to_edit.down_payment = request.data.get('downPayment', 0)
+                # ✅ แก้เฉพาะ key ที่ส่งมา (PATCH บางส่วน) - เดิมไม่ส่งมา = ถูกล้างเป็นค่าว่าง/0 ข้อมูลหาย
+                d = request.data
+                if 'notes' in d:
+                    order_to_edit.notes = d.get('notes') or ''
+                if 'paymentMethod' in d:
+                    order_to_edit.payment_method = d.get('paymentMethod') or ''  # ประเภทการซื้อ
+                for key, field in (('discount', 'discount'), ('downPayment', 'down_payment')):
+                    if key in d:
+                        try:
+                            setattr(order_to_edit, field, float(d.get(key) or 0))
+                        except (TypeError, ValueError):
+                            return Response({'status': 'error', 'message': f'{key} ต้องเป็นตัวเลข'}, status=400)
 
                 # แก้ไขวันที่ขาย
                 sale_date = request.data.get('sale_date')
@@ -506,11 +554,8 @@ class OrderViewSet(viewsets.ModelViewSet):
                     order_to_edit.sale_date = sale_date
 
                 # แก้ไขวันหมดอายุทะเบียน
-                registration_expiry_date = request.data.get('registration_expiry_date')
-                if registration_expiry_date:
-                    order_to_edit.registration_expiry_date = registration_expiry_date
-                elif registration_expiry_date == '' or registration_expiry_date is None:
-                    order_to_edit.registration_expiry_date = None
+                if 'registration_expiry_date' in d:
+                    order_to_edit.registration_expiry_date = d.get('registration_expiry_date') or None
 
                 # แก้ไขข้อมูลไฟแนนซ์
                 order_to_edit.deposit = request.data.get('deposit', order_to_edit.deposit)
@@ -526,23 +571,31 @@ class OrderViewSet(viewsets.ModelViewSet):
                     order_to_edit.npg_period = request.data.get('npg_period') or None
 
                 # แก้ไขราคารถ
-                bike_to_edit = order_to_edit.bikes.all()[0]
-                bike_to_edit.sale_price = request.data.get('bikePrice', bike_to_edit.sale_price)
-                bike_to_edit.save()
+                # (ใบขายที่ไม่มีรถผูกอยู่ เช่น รถถูกลบไปแล้ว → ข้าม ไม่ให้พังเป็น 500)
+                bike_to_edit = order_to_edit.bikes.first()
+                if bike_to_edit is not None and 'bikePrice' in d:
+                    bike_to_edit.sale_price = d.get('bikePrice')
+                    bike_to_edit.save()
 
-                # แก้ไขค่าใช้จ่ายเพิ่มเติม
-                for old_fee in order_to_edit.additional_fees.all():
-                    order_to_edit.additional_fees.remove(old_fee)
-                    old_fee.delete()
-
-                for new_fee in request.data.get('additionalFees', []):
-                    create_fee = AdditionalFee.objects.create(
-                        description=new_fee['description'],
-                        amount=new_fee['amount']
-                    )
-                    order_to_edit.additional_fees.add(create_fee)
-                    new_total += float(create_fee.amount)
-                    create_fee.save()
+                # แก้ไขค่าใช้จ่ายเพิ่มเติม - ลบ/สร้างใหม่เฉพาะเมื่อส่งรายการมา (ไม่ส่ง = คงเดิม)
+                if 'additionalFees' in d:
+                    fees = d.get('additionalFees') or []
+                    if not isinstance(fees, list):
+                        return Response({'status': 'error', 'message': 'additionalFees ต้องเป็นรายการ'}, status=400)
+                    for old_fee in order_to_edit.additional_fees.all():
+                        order_to_edit.additional_fees.remove(old_fee)
+                        old_fee.delete()
+                    for new_fee in fees:
+                        try:
+                            create_fee = AdditionalFee.objects.create(
+                                description=str(new_fee.get('description') or ''),
+                                amount=float(new_fee.get('amount') or 0),
+                            )
+                        except (AttributeError, TypeError, ValueError):
+                            transaction.set_rollback(True)
+                            return Response({'status': 'error', 'message': 'ค่าใช้จ่ายเพิ่มเติมไม่ถูกต้อง'}, status=400)
+                        order_to_edit.additional_fees.add(create_fee)
+                new_total = sum(float(f.amount or 0) for f in order_to_edit.additional_fees.all())
 
                 # สูตร: ค่าใช้จ่าย + เงินดาวน์ - ส่วนลด
                 new_total = new_total + float(order_to_edit.down_payment) - float(order_to_edit.discount)
@@ -566,6 +619,12 @@ class OrderViewSet(viewsets.ModelViewSet):
                 'status': 'error',
                 'message': 'ไม่พบรายการขายที่ต้องการแก้ไข'
             }, status=404)
+        except (ValueError, TypeError, KeyError, DjangoValidationError, InvalidOperation) as e:
+            # ✅ ข้อมูลที่ส่งมาผิด (เช่น ส่วนลด/ราคาไม่ใช่ตัวเลข, ค่าใช้จ่ายไม่มีรายละเอียด) → 400 ไม่ใช่ 500
+            return Response({
+                'status': 'error',
+                'message': f'ข้อมูลไม่ถูกต้อง: {str(e)}'
+            }, status=400)
         except Exception as e:
             print(f"❌ Error in update: {str(e)}")
             return Response({
@@ -739,6 +798,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         DELETE /order/{id}/checklist/?item_key=xxx            -> เอาติ๊กออก (adm เท่านั้น)
         ถ้ากดจบรายการไปแล้ว บรรทัด "เช็คลิสต์ขาด" ในหมายเหตุจะอัปเดตตามทุกครั้ง
         """
+        _ensure_checklist_table()
         order = self.get_object()
 
         if request.method == 'POST':
@@ -754,7 +814,7 @@ class OrderViewSet(viewsets.ModelViewSet):
                 cursor.execute(
                     """
                     INSERT INTO sale_checklist (order_id, item_key, value, checked_by, checked_at)
-                    VALUES (%s, %s, %s, %s, NOW())
+                    VALUES (%s, %s, %s, %s, CURRENT_TIMESTAMP)
                     ON CONFLICT (order_id, item_key) DO NOTHING
                     """,
                     [order.id, item_key, value, _user_label(request.user)],
@@ -783,6 +843,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         กด "จบรายการ" = ตัดขายจริง - จบได้แม้เช็คไม่ครบ แต่จะเขียนข้อที่ขาดลงหมายเหตุของออเดอร์
         POST /order/{id}/checklist_finish/
         """
+        _ensure_checklist_table()
         order = self.get_object()
         was_pending = order.sale_status == 'pending'
         with transaction.atomic():
@@ -795,7 +856,7 @@ class OrderViewSet(viewsets.ModelViewSet):
                 cursor.execute(
                     """
                     INSERT INTO sale_checklist (order_id, item_key, value, checked_by, checked_at)
-                    VALUES (%s, %s, 'done', %s, NOW())
+                    VALUES (%s, %s, 'done', %s, CURRENT_TIMESTAMP)
                     ON CONFLICT (order_id, item_key) DO NOTHING
                     """,
                     [order.id, CHECKLIST_FINISHED_KEY, _user_label(request.user)],

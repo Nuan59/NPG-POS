@@ -56,7 +56,8 @@ const ViewOrder = async ({ params }: ViewOrderParams) => {
 		);
 	}
 
-	const getDate = (date: Date) => {
+	const getDate = (date?: Date | string) => {
+		if (!date) return "-";
 		return new Date(date).toLocaleDateString("th-TH", {
 			year: "numeric",
 			month: "long",
@@ -66,7 +67,7 @@ const ViewOrder = async ({ params }: ViewOrderParams) => {
 
 	const documentID = `${order.id}`.padStart(8, "0");
 
-	const orderBike = order.bikes[0];
+	const orderBike = (order.bikes || [])[0];
 	const data = [
 		{ label: "ยี่ห้อ", data: orderBike.brand },
 		{ label: "ชื่อรุ่น", data: orderBike.model_name },
@@ -102,7 +103,7 @@ const ViewOrder = async ({ params }: ViewOrderParams) => {
 
 	// ✅ ตรวจสอบว่าเป็นไฟแนนซ์หรือไม่
 	const FINANCE_PROVIDERS = ["Cathay", "ทรัพย์สยาม", "NPG", "Summit", "S Leasing", "CIMB", "World Lease", "เงินติดล้อ"];
-	const isFinance = FINANCE_PROVIDERS.includes(order.payment_method);
+	const isFinance = FINANCE_PROVIDERS.includes(order.payment_method || "");
 
 	// ✅ label ดอกเบี้ย - มีความหมายเฉพาะไฟแนนซ์ NPG เท่านั้น (เจ้าอื่นจ่ายรายเดือนเสมอ
 	// ตัวเลขดอกเบี้ยของรถใหญ่ถูกตีความเป็นรายปีตอนคำนวณไปแล้ว ไม่ได้เก็บ "รอบชำระ" แยกไว้)

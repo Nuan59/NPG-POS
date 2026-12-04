@@ -51,7 +51,7 @@ export const getGift = async (gift_id: number) => {
   return response;
 };
 
-export const createGift = async (payload: Gift) => {
+export const createGift = async (payload: Omit<Gift, "id">) => {
   "use server";
   const response = await authorizedFetch(`${process.env.API_URL}/gifts/`, {
     method: "POST",

@@ -24,7 +24,7 @@ const SalesReports = ({ orders = [] }: SalesReportsProps) => {
         new Set(
           orders
             .filter((o) => o.sale_date)
-            .map((o) => String(new Date(o.sale_date).getFullYear()))
+            .map((o) => String(new Date(o.sale_date!).getFullYear()))
         )
       ).sort(),
     [orders]
@@ -41,7 +41,7 @@ const SalesReports = ({ orders = [] }: SalesReportsProps) => {
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
       if (!order.sale_date) return false;
-      const d = new Date(order.sale_date);
+      const d = new Date(order.sale_date!);
       const orderYear = String(d.getFullYear());
       const orderMonth = MONTHS[d.getMonth()];
 
@@ -62,10 +62,10 @@ const SalesReports = ({ orders = [] }: SalesReportsProps) => {
           ? bikes[0].model_name
           : `${bikes[0].model_name} +${bikes.length - 1} คัน`;
 
-      const d = new Date(order.sale_date);
+      const d = new Date(order.sale_date!);
 
       return {
-        orderId: order.id,
+        orderId: order.id ?? 0,
         date: d.toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }),
         dateSort: d.getTime(),
         modelLabel,

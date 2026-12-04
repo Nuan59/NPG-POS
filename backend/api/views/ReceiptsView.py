@@ -76,7 +76,12 @@ def receipt_list(request):
         cols = [x[0] for x in c.description]
         rows = [dict(zip(cols, r)) for r in c.fetchall()]
 
+    # ✅ ผู้ออกแสดงเป็นชื่อจริง (ค่าธรรมเนียม NPG เก็บเป็น username) - แปลงตอนแสดง ไม่แตะข้อมูลเดิม
+    from api.models import User
+    names = dict(User.objects.filter(username__in={r["created_by"] for r in rows if r["created_by"]})
+                 .exclude(name="").values_list("username", "name"))
     for r in rows:
+        r["created_by"] = names.get(r["created_by"], r["created_by"])
         r["amount"] = float(r["amount"] or 0)
         for k in ("receipt_date", "cancelled_at", "created_at"):
             v = r[k]

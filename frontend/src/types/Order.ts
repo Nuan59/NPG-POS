@@ -9,7 +9,15 @@ export interface IOrder {
   id?: number;
   sale_date?: string;
   seller?: number;
-  customer?: number | ICustomer;
+  // ✅ API ส่งเป็น "ชื่อลูกค้า" (OrderSerializer: customer = customer.name) - ตอนสร้างรายการส่งเป็น id
+  customer?: string;
+  customer_id?: number;
+  customer_phone?: string;
+  customer_address?: string;
+  customer_district?: string;
+  customer_subdistrict?: string;
+  customer_province?: string;
+  customer_postal_code?: string;
   salesperson?: string;
   bikes?: IBike[];
   
@@ -32,6 +40,17 @@ export interface IOrder {
   commission?: number;
   total?: number;
   payment_method?: string;
+  payment_type?: string | null;   // รูปแบบการชำระ (เงินสด / เงินโอน / เช็ค / แบ่งจ่าย)
+  transfer_bank?: string | null;
+  check_number?: string | null;
+  cash_amount?: number | string | null;
+  // ฟิลด์เก่า/เผื่อ ที่ใบเสร็จรองรับ
+  po_number?: string;
+  order_id?: number;
+  order_date?: string;
+  logo_url?: string;
+  bike?: IBike;
+  images?: string[];
   notes?: string;
   registration_status?: string;
   has_checkout?: boolean;

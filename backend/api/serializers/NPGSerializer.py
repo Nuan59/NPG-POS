@@ -1,3 +1,4 @@
+from api import thaitime
 from rest_framework import serializers
 from api.models import NPGAccount, NPGPayment, Order, Customer
 from api.serializers import OrderSerializer
@@ -174,7 +175,7 @@ class NPGAccountSerializer(serializers.ModelSerializer):
     def get_is_overdue(self, obj):
         """ตรวจสอบว่าเกินกำหนดหรือไม่"""
         from django.utils import timezone
-        return obj.status == 'active' and obj.next_payment_date < timezone.now().date()
+        return obj.status in ('active', 'overdue') and bool(obj.next_payment_date) and obj.next_payment_date < thaitime.today()
     
     def get_days_until_payment(self, obj):
         """คำนวณจำนวนวันจนถึงวันชำระถัดไป"""
@@ -182,7 +183,7 @@ class NPGAccountSerializer(serializers.ModelSerializer):
         if obj.status in ['completed', 'closed']:
             return None
         
-        delta = obj.next_payment_date - timezone.now().date()
+        delta = obj.next_payment_date - thaitime.today()
         return delta.days
 
     def get_estimated_late_fee(self, obj):
@@ -196,7 +197,7 @@ class NPGAccountSerializer(serializers.ModelSerializer):
         if not obj.next_payment_date:
             return 0
 
-        days_late = (timezone.now().date() - obj.next_payment_date).days
+        days_late = (thaitime.today() - obj.next_payment_date).days
         if days_late <= 3:
             return 0
         return days_late * 50
@@ -240,7 +241,7 @@ class NPGAccountSerializer(serializers.ModelSerializer):
 
         days_overdue = 0
         if not is_finished and obj.next_payment_date:
-            days_overdue = max((timezone.now().date() - obj.next_payment_date).days, 0)
+            days_overdue = max((thaitime.today() - obj.next_payment_date).days, 0)
 
         if is_finished:
             contract_status = 'closed'
@@ -253,7 +254,7 @@ class NPGAccountSerializer(serializers.ModelSerializer):
 
         fees_received = late_fees + other_fees
 
-        return {
+        out = {
             'credit': round(credit, 2),
             'expected_total': round(expected_total, 2),
             'paid': round(paid, 2),
@@ -268,6 +269,13 @@ class NPGAccountSerializer(serializers.ModelSerializer):
             'bad_debt': round(outstanding, 2) if contract_status == 'bad_debt' else 0,
             'contract_status': contract_status,
         }
+        # 🔒 ดอกเบี้ย / กำไร = adm (และผู้ตรวจสอบ) เท่านั้น - หน้าเว็บบอกไว้แล้วว่าพนักงานดูไม่ได้ แต่ API เดิมส่งให้ทุกคน
+        request = self.context.get('request') if hasattr(self, 'context') else None
+        role = str(getattr(getattr(request, 'user', None), 'role', '') or '').lower()
+        if request is not None and role not in ('adm', 'admin', 'administrator', 'mon'):
+            for k in ('principal_paid', 'interest_received', 'realized_profit'):
+                out.pop(k, None)
+        return out
 
 
 class NPGAccountSummarySerializer(serializers.Serializer):

@@ -69,7 +69,7 @@ class TaxInvoiceTests(BaseTestCase):
         self.staff.permissions = {"sale": True, "tax_invoice": False}
         self.staff.save()
         self.assertEqual(self.issue().status_code, 403)
-        nosale = make_user("other", "emp")
+        nosale = make_user("other", "emp", permissions={})
         self.assertEqual(self.issue(client_for(nosale)).status_code, 403)
         mon = make_user("checker", "mon")
         self.assertEqual(self.issue(client_for(mon)).status_code, 403)

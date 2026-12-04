@@ -6,8 +6,16 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from api.models import Customer, NPGAccount, Order, User
 
 
-def make_user(username="staff", role="emp", name=None):
-    return User.objects.create_user(username=username, password="pw12345", name=name or username, role=role)
+# พนักงานทั่วไปในการทดสอบ = เปิดทุกเมนู (พนักงานที่ถูกปิดเมนู ให้ส่ง permissions={} หรือ dict ที่ต้องการ)
+STAFF_MENUS = ("sale", "customer", "inventory", "storage", "gifts", "parts", "service_history", "registration",
+               "calculator", "npg", "cashflow", "board", "reports")
+
+
+def make_user(username="staff", role="emp", name=None, permissions=None):
+    if permissions is None and role == "emp":
+        permissions = {k: True for k in STAFF_MENUS}
+    return User.objects.create_user(username=username, password="pw12345", name=name or username, role=role,
+                                    permissions=permissions or {})
 
 
 def client_for(user=None):
@@ -93,4 +101,6 @@ class BaseTestCase(TestCase):
         tax_invoices._ready = False
         from api import input_tax
         input_tax._ready = False
+        import importlib
+        importlib.import_module("api.views.OrderViewSet")._checklist_ready = False
         super().setUp()

@@ -1,3 +1,4 @@
+from api import thaitime
 from decimal import Decimal
 
 from rest_framework import viewsets, status
@@ -257,7 +258,8 @@ class NPGAccountViewSet(viewsets.ModelViewSet):
             'active_accounts': queryset.filter(status='active').count(),
             'completed_accounts': queryset.filter(status='completed').count(),
             'closed_accounts': queryset.filter(status='closed').count(),
-            'overdue_accounts': queryset.filter(status='overdue').count(),
+            # ✅ เกินกำหนด = เลยวันครบกำหนดแล้ว (เวลาไทย) - เกณฑ์เดียวกับ is_overdue / หน้าเว็บ
+            'overdue_accounts': queryset.filter(status__in=['active', 'overdue'], next_payment_date__lt=thaitime.today()).count(),
             'total_finance_amount': queryset.aggregate(total=Sum('finance_amount'))['total'] or 0,
             'total_paid': queryset.aggregate(total=Sum('total_paid'))['total'] or 0,
             'total_remaining': queryset.aggregate(total=Sum('remaining_balance'))['total'] or 0,
@@ -303,7 +305,7 @@ class NPGAccountViewSet(viewsets.ModelViewSet):
 
         # เก็บวันครบกำหนดเดิมไว้ก่อน เพราะ update_next_payment_date() ด้านล่างจะเปลี่ยนค่านี้ทับ
         due_date = account.next_payment_date
-        payment_date = timezone.now().date()
+        payment_date = thaitime.today()
         late_fee, days_late = _calculate_late_fee(due_date, payment_date)
         # ✅ ค่าปรับที่รับจริง - พนักงานแก้/ยกเว้นได้ (เช่น ลูกค้าจ่ายแค่ค่างวด ไม่ได้จ่ายค่าปรับ = 0)
         #    ไม่ส่งมา = ใช้ค่าที่ระบบคำนวณ (เหมือนเดิม)
@@ -390,6 +392,8 @@ class NPGAccountViewSet(viewsets.ModelViewSet):
         """
         ปิดบัญชี (ส่วนลดดอกเบี้ยตามเดือนที่เหลือ)
         POST /api/npg/accounts/{id}/close_account/
+        Body: { close_amount (ยอดที่ลูกค้าจ่ายจริง - แก้ได้), payment_method, late_fee? (ไม่ส่ง/0 = ละเว้น),
+                note?, transfer_bank?, check_number?, cash_amount? }
         """
         account = self.get_object()
         
@@ -415,6 +419,14 @@ class NPGAccountViewSet(viewsets.ModelViewSet):
             return Response({'error': f'ยอดปิดบัญชีต้องมากกว่า 0 และไม่เกินหนี้คงเหลือ {_b(remaining)} บาท'},
                             status=status.HTTP_400_BAD_REQUEST)
 
+        # ✅ ค่าปรับล่าช้า: เก็บเต็ม / เก็บบางส่วน / ละเว้น (0) - ไม่ส่งมา = ละเว้น
+        late_fee = _parse_late_fee(request.data.get('late_fee'))
+        if late_fee == "invalid":
+            return Response({'error': 'ค่าปรับไม่ถูกต้อง'}, status=status.HTTP_400_BAD_REQUEST)
+        late_fee = late_fee or 0
+        system_fee = _calculate_late_fee(account.next_payment_date, thaitime.today())[0] if account.next_payment_date else 0
+        user_note = (request.data.get('note') or '').strip()[:300]
+
         # ✅ ต้องเลือกวิธีชำระ - เดิมไม่ได้ส่งมา → ยอดปิดบัญชีไม่ลงรายรับ-รายจ่าย และใบเสร็จขึ้นวิธีชำระ "-"
         payment_method = (request.data.get('payment_method') or '').strip()
         if payment_method not in CLOSE_METHODS:
@@ -428,15 +440,15 @@ class NPGAccountViewSet(viewsets.ModelViewSet):
                 cash_amount = round(float(request.data.get('cash_amount')), 2)
             except (TypeError, ValueError):
                 return Response({'error': 'แบ่งจ่าย: กรุณาใส่ยอดเงินสด'}, status=status.HTTP_400_BAD_REQUEST)
-            if cash_amount <= 0 or cash_amount >= close_amount:
-                return Response({'error': 'แบ่งจ่าย: ยอดเงินสดต้องมากกว่า 0 และน้อยกว่ายอดปิดบัญชี'},
+            if cash_amount <= 0 or cash_amount >= close_amount + late_fee:
+                return Response({'error': 'แบ่งจ่าย: ยอดเงินสดต้องมากกว่า 0 และน้อยกว่ายอดที่รับทั้งหมด'},
                                 status=status.HTTP_400_BAD_REQUEST)
         # ส่วนลดจริง = หนี้คงเหลือ - ยอดที่รับจริง (ตรงกับที่ลูกค้าจ่าย)
         close_calculation['discount'] = round(max(remaining - close_amount, 0), 2)
         
         payment = NPGPayment.objects.create(
             account=account,
-            payment_date=timezone.now().date(),
+            payment_date=thaitime.today(),
             amount_paid=close_amount,
             installment_number=account.paid_count + 1,
             remaining_balance_after=0,
@@ -444,17 +456,23 @@ class NPGAccountViewSet(viewsets.ModelViewSet):
             transfer_bank=transfer_bank,
             check_number=check_number,
             cash_amount=cash_amount,
-            note=f"ปิดบัญชี - ส่วนลด {_b(close_calculation['discount'])} บาท",
+            late_fee=late_fee,
+            # ⚠️ ต้องขึ้นต้นด้วย "ปิดบัญชี" เสมอ (ใช้แยกรายการปิดบัญชี)
+            note=(f"ปิดบัญชี - ส่วนลด {_b(close_calculation['discount'])} บาท"
+                  + (f" · ละเว้นค่าปรับ {_b(system_fee - late_fee)} บาท" if system_fee > late_fee else "")
+                  + (f" · {user_note}" if user_note else ""))[:500],
             created_by=request.user
         )
         
         _post_payment_income(payment, account, label=f"ปิดบัญชี NPG #{account.id}")
         receipts.record('npg_payment', payment)
-        activity.note(request, f"ปิดบัญชี NPG #{account.id} {_customer_name(account)}: รับ {_b(close_amount)} ฿ "
-                               f"(ส่วนลด {_b(close_calculation['discount'])} ฿) · {payment_method or '-'}")
+        activity.note(request, f"ปิดบัญชี NPG #{account.id} {_customer_name(account)}: หนี้คงเหลือ {_b(remaining)} → "
+                               f"รับ {_b(close_amount)} ฿ (ส่วนลด {_b(close_calculation['discount'])} ฿)"
+                               f" + ค่าปรับ {_b(late_fee)} ฿ (ระบบคิด {_b(system_fee)} ฿) · {payment_method or '-'}"
+                               + (f" · {user_note}" if user_note else ""))
 
         account.status = 'closed'
-        account.close_date = timezone.now().date()
+        account.close_date = thaitime.today()
         account.close_amount = close_amount
         account.total_paid = float(account.total_paid) + close_amount
         account.remaining_balance = 0
@@ -463,21 +481,19 @@ class NPGAccountViewSet(viewsets.ModelViewSet):
 
         bike = account.order.bikes.first() if account.order and account.order.bikes.exists() else None
         bike_desc = f" ({bike.model_name})" if bike else ""
-        receipt = _build_receipt(
-            payment=payment,
-            account=account,
-            items=[{
-                "description": f"ปิดบัญชี{bike_desc} (ส่วนลดดอกเบี้ย {close_calculation['discount']:,.2f} บาท)",
-                "amount": close_amount,
-            }],
-            total=close_amount,
-        )
+        items = [{
+            "description": f"ปิดบัญชี{bike_desc} (ส่วนลดดอกเบี้ย {close_calculation['discount']:,.2f} บาท)",
+            "amount": close_amount,
+        }]
+        if late_fee:
+            items.append({"description": "ค่าปรับจ่ายล่าช้า", "amount": late_fee})
+        receipt = _build_receipt(payment=payment, account=account, items=items, total=close_amount + late_fee)
         
         serializer = self.get_serializer(account)
         return Response({
             'message': 'ปิดบัญชีสำเร็จ',
             'payment_id': payment.id,
-            'close_calculation': close_calculation,
+            'close_calculation': {**close_calculation, 'late_fee': late_fee, 'system_late_fee': system_fee},
             'account': serializer.data,
             'receipt': receipt,
         })
@@ -509,7 +525,7 @@ class NPGAccountViewSet(viewsets.ModelViewSet):
 
         fee = NPGFee.objects.create(
             account=account,
-            fee_date=timezone.now().date(),
+            fee_date=thaitime.today(),
             description=description,
             amount=amount,
             payment_method=method,

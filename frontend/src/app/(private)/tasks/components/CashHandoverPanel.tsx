@@ -380,7 +380,7 @@ export default function CashHandoverPanel() {
                       <div className="divide-y">{h.items.map((i) => <ItemRow key={keyOf(i)} item={i} />)}</div>
                       {h.status !== "pending" && !isSelfSent(h) && (
                         <p className="text-xs text-gray-500 mt-2">
-                          {h.received_by} รับ {baht(h.received_amount ?? 0)} เมื่อ {when(h.received_at)}
+                          ส่งให้ <b>{h.received_by}</b> (adm) · รับ {baht(h.received_amount ?? 0)} เมื่อ {when(h.received_at)}
                           {h.received_note && ` · ${h.received_note}`}
                         </p>
                       )}
@@ -629,10 +629,15 @@ export default function CashHandoverPanel() {
                   <details key={h.id} className="group px-4">
                     <summary className="flex flex-wrap items-center gap-3 py-2.5 text-sm cursor-pointer list-none">
                       <ChevronDown size={14} className="text-gray-400 transition-transform group-open:rotate-180" />
-                      <span className="font-medium">{h.created_by_name}</span>
-                      <span className="text-xs text-gray-400">
-                        {isSelfSent(h) ? "ส่ง" : "รับ"} {when(h.received_at)} · {h.items.length} รายการ
+                      {/* ✅ ใครส่ง → ใครรับ */}
+                      <span className="flex items-center gap-1.5">
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">ส่ง <b>{h.created_by_name}</b></span>
+                        <span className="text-gray-400">→</span>
+                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-800">
+                          {isSelfSent(h) ? "ไม่มี adm รับ (แบบเดิม)" : <>รับ <b>{h.received_by || "-"}</b></>}
+                        </span>
                       </span>
+                      <span className="text-xs text-gray-400">{when(h.received_at)} · {h.items.length} รายการ</span>
                       <StatusChip h={h} />
                       <span className="ml-auto tabular-nums">
                         {h.status === "mismatch" ? (

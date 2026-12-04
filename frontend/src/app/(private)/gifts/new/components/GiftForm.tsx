@@ -65,7 +65,7 @@ const GiftForm = () => {
 	];
 
 	const onSubmit = async (values: FormDataType) => {
-		const req = await createGift(values);
+		const req = await createGift({ ...values, wholesale_price: values.wholesale_price === "" ? null : values.wholesale_price });
 
 		if (req.status === "success") {
 			toast.success(`เพิ่มของแถม ${values.name} เรียบร้อยแล้ว`, {

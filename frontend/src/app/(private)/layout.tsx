@@ -6,8 +6,10 @@ import PageViewLogger from "@/components/global/PageViewLogger";
 import OrderProvider from "@/context/OrderContext";
 import IssueLoginNotification from "@/components/global/IssueLoginNotification";
 import TaskLoginNotification from "@/components/global/TaskLoginNotification";
+import CashHandoverAlert from "@/components/global/CashHandoverAlert";
 import DailyCloseBar from "@/components/global/DailyCloseBar";
 import AnnouncementBar from "@/components/global/AnnouncementBar";
+import PermissionGuard from "@/components/global/PermissionGuard";
 const prompt = Prompt({ weight: "100", subsets: ["latin", "thai"] });
 
 export default function PrivateLayout({
@@ -22,6 +24,8 @@ export default function PrivateLayout({
 				    วางไว้ที่ layout นี้เพราะครอบทุกหน้าหลัง login ไม่ว่าจะเข้าหน้าไหนก่อนก็ทำงาน */}
 				<IssueLoginNotification />
 				<TaskLoginNotification />
+				{/* ✅ adm: แจ้งเตือนทันทีเมื่อมีคนกดส่งเงิน */}
+				<CashHandoverAlert />
 				{/* ✅ แถบปิดร้าน (ส่งเงิน / รายรับ-รายจ่าย / note ปิดร้าน) - ขึ้นเฉพาะพนักงาน ช่วงก่อนปิดร้าน */}
 				<DailyCloseBar />
 				<PageViewLogger />
@@ -29,7 +33,7 @@ export default function PrivateLayout({
 				<AnnouncementBar />
 				<main className="flex flex-col lg:grid lg:grid-cols-[3fr_1fr] text-slate-900 gap-0 mt-0">
 					<section className="m-3 lg:m-8 bg-slate-50 font-bold p-3 lg:p-8 min-h-[calc(100vh-80px)] lg:max-h-[calc(100vh-80px)] overflow-y-auto rounded-xl">
-						{children}
+						<PermissionGuard>{children}</PermissionGuard>
 					</section>
 					{/* OrderCard: ซ่อนบนมือถือ แสดงบน desktop */}
 					<aside className="hidden lg:block sticky top-0 h-screen overflow-y-auto">
