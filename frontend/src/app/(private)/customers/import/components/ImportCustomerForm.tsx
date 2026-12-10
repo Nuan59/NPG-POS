@@ -105,7 +105,7 @@ const ImportCustomerForm = () => {
 	};
 
 	return (
-		<div className="mt-5 col-span-2 flex flex-col h-full">
+		<div className="mt-5 md:col-span-2 flex flex-col h-full">
 			<div className="mb-4 flex items-center gap-3">
 				<CSVLink data={csvHeaders} filename="import-customers.csv">
 					<Button className="flex gap-2">

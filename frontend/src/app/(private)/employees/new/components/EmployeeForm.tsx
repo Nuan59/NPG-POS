@@ -139,7 +139,7 @@ const EmployeeForm = ({ employee }: EmployeeFormProps) => {
 			<form
 				id="employeeform"
 				onSubmit={form.handleSubmit(onSubmit)}
-				className="col-span-2 mb-5"
+				className="md:col-span-2 mb-5"
 			>
 				<div className="mt-3 h-full">
 					<div className="container flex flex-col mt-3 gap-2">

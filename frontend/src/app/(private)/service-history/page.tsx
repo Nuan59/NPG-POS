@@ -40,7 +40,7 @@ export default function ReceiptsAndHistoryPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-3xl font-semibold prompt">ใบเสร็จ & ประวัติรถ</h2>
+        <h2 className="text-2xl sm:text-3xl font-semibold prompt">ใบเสร็จ & ประวัติรถ</h2>
         <h6 className="prompt text-slate-500">ใบเสร็จชั่วคราวทุกใบที่ออกให้ลูกค้า · พิมพ์ซ้ำได้ · ใบเสร็จรับเงิน (ขายรถ) อยู่ที่ รายการขาย → เอกสาร</h6>
       </div>
 

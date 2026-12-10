@@ -101,9 +101,9 @@ const ViewCustomer = async ({ params }: ViewCustomerProps) => {
 
 			<Separator className="my-2" />
 
-			<div className="py-2 grid grid-cols-2 gap-x-5">
-				<div className="col-span-2">
-					<h2 className="text-3xl font-semibold prompt">{customer.name}</h2>
+			<div className="py-2 grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-5">
+				<div className="md:col-span-2">
+					<h2 className="text-2xl sm:text-3xl font-semibold prompt">{customer.name}</h2>
 				</div>
 
 				{/* ข้อมูลลูกค้า */}
@@ -130,7 +130,7 @@ const ViewCustomer = async ({ params }: ViewCustomerProps) => {
 
 				{/* รายการสั่งซื้อ */}
 				<div className="relative">
-					<Separator orientation="vertical" className="absolute h-full" />
+					<Separator orientation="vertical" className="hidden md:block absolute h-full" />
 					<div className="container flex flex-col justify-between h-full">
 						<div>
 							<h4 className="text-lg">

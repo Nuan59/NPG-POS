@@ -156,9 +156,9 @@ export default function ActivityLogPage() {
   return (
     <div className="space-y-4">
       {/* หัว (แบบเดียวกับหน้าอื่น) */}
-      <div className="grid grid-cols-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <h2 className="text-3xl font-semibold prompt">บันทึกการทำงาน</h2>
+          <h2 className="text-2xl sm:text-3xl font-semibold prompt">บันทึกการทำงาน</h2>
           <h6 className="prompt">รวมทั้งหมด: {total.toLocaleString()}</h6>
         </div>
         <div className="flex items-start justify-end gap-1">

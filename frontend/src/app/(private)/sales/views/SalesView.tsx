@@ -251,9 +251,9 @@ const OrdersView = ({ orders }: OrdersViewProps) => {
   return (
     <>
       {/* Header */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <h2 className="text-3xl font-semibold prompt">ประวัติการขาย</h2>
+          <h2 className="text-2xl sm:text-3xl font-semibold prompt">ประวัติการขาย</h2>
           <h6 className="prompt">รวมทั้งหมด: {ordersDisplay.length}</h6>
           {/* ✅ กดเพื่อกรองดูเฉพาะรายการที่ต้องตามต่อ */}
           {(pendingCount > 0 || missingCount > 0) && (

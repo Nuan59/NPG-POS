@@ -203,9 +203,9 @@ export default function PartsPage() {
 
   return (
     <>
-      <div className="grid grid-cols-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <h2 className="text-3xl font-semibold prompt">อะไหล่</h2>
+          <h2 className="text-2xl sm:text-3xl font-semibold prompt">อะไหล่</h2>
           <h6 className="prompt">
             รวมทั้งหมด: {display.length}
             {lowCount > 0 && <span className="ml-3 text-red-600">ใกล้หมด: {lowCount}</span>}

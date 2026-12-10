@@ -215,7 +215,7 @@ const ImportForm = ({ storages }: ImportFormsProps) => {
 	];
 
 	return (
-		<div className="mt-5 col-span-2 flex flex-col gap-4">
+		<div className="mt-5 md:col-span-2 flex flex-col gap-4">
 			<div className="font-extrabold flex items-center gap-2">
 				<span>1.</span>
 				<CSVLink data={csvHeaders} filename="import-inventory.csv">

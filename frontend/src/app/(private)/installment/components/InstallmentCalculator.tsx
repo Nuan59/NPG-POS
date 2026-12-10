@@ -122,15 +122,16 @@ export default function InstallmentCalculator() {
     }
   }, [financeProvider]);
 
-  const labelCls = "text-lg";
+  const labelCls = "text-base sm:text-lg";
   const inputCls =
     "bg-slate-700 my-0 focus:ring-0 border-none w-full max-w-[280px] rounded-lg text-base";
   const selectTriggerCls =
     "bg-slate-700 my-0 focus:ring-0 border-none w-full max-w-[280px] rounded-lg text-base";
 
   // ✅ Layout row ใหม่: label + field อยู่ใกล้กันขึ้น
+  // 📱 มือถือ: ป้ายกว้าง 110px ช่องกรอกเต็มที่เหลือ / จอใหญ่: 180px + ช่อง 280px
   const rowCls =
-    "grid grid-cols-[180px_minmax(0,280px)] items-center gap-6 p-1";
+    "grid grid-cols-[110px_minmax(0,1fr)] sm:grid-cols-[180px_minmax(0,280px)] items-center gap-3 sm:gap-6 p-1";
 
   const clearAll = () => {
     setSellPrice("");
@@ -152,7 +153,7 @@ export default function InstallmentCalculator() {
   };
 
   return (
-    <div className="m-10 p-10 bg-slate-800 text-slate-50 rounded-xl shadow-md">
+    <div className="m-0 sm:m-10 p-4 sm:p-10 bg-slate-800 text-slate-50 rounded-xl shadow-md">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold">คำนวณค่างวด</h1>
         <Button variant="secondary" onClick={clearAll}>

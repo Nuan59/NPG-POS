@@ -45,9 +45,9 @@ const EditBike = async ({ params }: EditBikeParams) => {
 			</Breadcrumb>
 			<Separator className="my-2" />
 
-			<div className="py-2 grid grid-cols-2 place-content-start gap-x-5 h-full">
-				<div className="col-span-2 max-h-[20%]">
-					<h2 className="text-3xl font-semibold prompt">
+			<div className="py-2 grid grid-cols-1 md:grid-cols-2 gap-y-4 place-content-start gap-x-5 h-full">
+				<div className="md:col-span-2 max-h-[20%]">
+					<h2 className="text-2xl sm:text-3xl font-semibold prompt">
 						Edit product - {bike.model_name}
 					</h2>
 				</div>

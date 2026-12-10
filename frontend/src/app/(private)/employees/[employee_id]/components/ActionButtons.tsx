@@ -45,7 +45,7 @@ const ActionButtons = ({ employee }: { employee: IEmployee }) => {
       : false;
 
   return (
-    <div className="col-span-2 flex items-end justify-between py-5">
+    <div className="md:col-span-2 flex items-end justify-between py-5">
       {/* ✅ Delete: เฉพาะผู้จัดการ + ห้ามลบตัวเอง */}
       {roleLoaded && isManager && !isSelf && (
         <DeleteEmployeeDialog employee={employee}>
