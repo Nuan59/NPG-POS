@@ -467,6 +467,46 @@ def cancel_sent_row(entry):
         _sync_handover_totals(h)
 
 
+def linked_handover(entry):
+    """ใบส่งเงินที่ผูกกับแถว "ส่งเงิน" แถวเดียว (รับยอดไม่ตรง / ใบแบบเก่า: CashHandover.cashflow_entry_id)"""
+    return CashHandover.objects.filter(cashflow_entry_id=entry.id).first() if entry and entry.id else None
+
+
+def cancel_linked_row(entry):
+    """
+    ✅ (adm) ลบแถว "ส่งเงิน" แถวเดียวในหน้า รายรับ-รายจ่าย = ยกเลิกการส่งใบนั้นทั้งใบ
+    เงินกลับเข้าลิ้นชัก + ทุกรายการในใบกลับไปค้างส่ง (เดิมลบแค่แถว ใบยังค้างเป็น 'รับแล้ว' → รายการหายจากค้างส่ง)
+    คืน True ถ้าเป็นแถวของใบส่งเงิน
+    """
+    h = linked_handover(entry)
+    if not h:
+        return False
+    with transaction.atomic():
+        _item_rows_qs(h).delete()
+        entry.delete()
+        h.delete()
+    return True
+
+
+def edit_linked_row(entry, new_amount):
+    """✅ (adm) แก้ยอดแถว "ส่งเงิน" แถวเดียว → ยอดที่รับของใบแก้ตาม (สถานะ รับแล้ว / ยอดไม่ตรง)"""
+    h = linked_handover(entry)
+    if not h:
+        return False
+    try:
+        amount = Decimal(str(new_amount or 0))
+    except InvalidOperation:
+        return True
+    if amount <= 0:
+        return True
+    h.received_amount = amount
+    h.status = 'received' if amount == h.total else 'mismatch'
+    h.save(update_fields=['received_amount', 'status'])
+    entry.sent = amount
+    entry.save(update_fields=['sent'])
+    return True
+
+
 def fit_handover_to_source(source, source_id):
     """
     ✅ (adm) แก้ยอดรายการต้นทางที่ส่งเงินไปแล้ว (เช่น เอาค่าปรับ NPG ที่ไม่ได้รับจริงออก)
