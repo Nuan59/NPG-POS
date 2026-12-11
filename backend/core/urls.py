@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import path, include
 from django.http import JsonResponse
 from rest_framework import routers
+from api.views.ExecView import exec_link, exec_link_reset, exec_view
 from api.views import (
     CustomerViewSet,
     UsersViewset,
@@ -909,6 +910,9 @@ urlpatterns = [
     
     path('order/registration_expiring/', OrderViewSet.as_view({'get': 'registration_expiring'}), name='order-registration-expiring'),
     
+    path('exec-link/', exec_link),
+    path('exec-link/reset/', exec_link_reset),
+    path('exec-view/<str:token>/', exec_view),
     path("", include(router.urls)),
     path("storage/transfer/history/", StorageTransferList.as_view()),
 
