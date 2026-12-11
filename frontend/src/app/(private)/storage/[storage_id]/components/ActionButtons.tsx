@@ -38,7 +38,7 @@ const ActionButtons = ({ storage }: { storage: IStorage }) => {
   const isManager = roleCode === "adm";
 
   return (
-    <div className="w-full flex justify-between col-span-2">
+    <div className="w-full flex justify-between md:col-span-2">
       {/* ✅ Delete: เฉพาะผู้จัดการ */}
       {roleLoaded && isManager && (
         <DeleteStorageDialog storage={storage}>

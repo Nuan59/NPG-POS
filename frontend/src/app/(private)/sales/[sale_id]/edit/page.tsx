@@ -60,7 +60,8 @@ const EditSale = async ({ params }: EditSaleParams) => {
 
 	const documentID = `${order.id}`.padStart(8, "0");
 
-	const orderBike = (order.bikes || [])[0];
+	// ✅ ใบขายที่ไม่มีรถผูก (เช่น รถถูกลบไปแล้ว) - เดิมหน้านี้พังทั้งหน้า
+	const orderBike = (order.bikes || [])[0] || ({} as Partial<NonNullable<typeof order.bikes>[number]>);
 	const data = [
 		{ label: "ยี่ห้อ", data: orderBike.brand },
 		{ label: "ชื่อรุ่น", data: orderBike.model_name },
@@ -96,9 +97,9 @@ const EditSale = async ({ params }: EditSaleParams) => {
 			</Breadcrumb>
 			<Separator className="my-2" />
 
-			<div className="py-2 grid grid-cols-2 place-content-start gap-x-5 h-full">
+			<div className="py-2 grid grid-cols-1 md:grid-cols-2 place-content-start gap-x-5 gap-y-4 h-full">
 				<div>
-					<h2 className="text-3xl font-semibold prompt">
+					<h2 className="text-2xl sm:text-3xl font-semibold prompt">
 						แก้ไข การขาย PH-{documentID}
 					</h2>
 				</div>
@@ -132,7 +133,7 @@ const EditSale = async ({ params }: EditSaleParams) => {
 				</div>
 
 				<div className="relative">
-					<Separator orientation="vertical" className="absolute h-[85%]" />
+					<Separator orientation="vertical" className="hidden md:block absolute h-[85%]" />
 					{/* ✅ ใช้ container รอบทั้ง ScrollArea และปุ่ม */}
 					<div className="container h-[90%] flex flex-col">
 						{/* Form Area */}

@@ -1,7 +1,7 @@
 import React from "react";
 import { Navbar } from "@/components/global/Navbar";
 import { Prompt } from "next/font/google";
-import OrderCard from "@/components/global/OrderCard";
+import OrderCardDock from "@/components/global/OrderCardDock";
 import PageViewLogger from "@/components/global/PageViewLogger";
 import OrderProvider from "@/context/OrderContext";
 import IssueLoginNotification from "@/components/global/IssueLoginNotification";
@@ -32,13 +32,12 @@ export default function PrivateLayout({
 				<Navbar />
 				<AnnouncementBar />
 				<main className="flex flex-col lg:grid lg:grid-cols-[3fr_1fr] text-slate-900 gap-0 mt-0">
-					<section className="m-3 lg:m-8 bg-slate-50 font-bold p-3 lg:p-8 min-h-[calc(100vh-80px)] lg:max-h-[calc(100vh-80px)] overflow-y-auto rounded-xl">
+					{/* 📱 pb-24 = เว้นที่ให้ปุ่มลอย รายการสั่งซื้อ ไม่บังปุ่มท้ายหน้า */}
+					<section className="m-2 sm:m-3 lg:m-8 bg-slate-50 font-bold p-3 lg:p-8 pb-24 lg:pb-8 min-h-[calc(100vh-80px)] lg:max-h-[calc(100vh-80px)] overflow-y-auto rounded-xl">
 						<PermissionGuard>{children}</PermissionGuard>
 					</section>
-					{/* OrderCard: ซ่อนบนมือถือ แสดงบน desktop */}
-					<aside className="hidden lg:block sticky top-0 h-screen overflow-y-auto">
-						<OrderCard />
-					</aside>
+					{/* ✅ กล่องรายการสั่งซื้อ: จอใหญ่อยู่ด้านขวา / มือถือเป็นปุ่มลอย เปิดเต็มจอ */}
+					<OrderCardDock />
 				</main>
 			</div>
 		</OrderProvider>

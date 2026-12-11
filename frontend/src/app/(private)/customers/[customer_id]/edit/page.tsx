@@ -59,7 +59,7 @@ const EditCustomer = async ({ params }: EditCustomerParams) => {
 
 			{/* Card แบบเดียวกับหน้า new */}
 			<div className="w-full rounded-xl bg-white p-6 shadow-sm">
-				<h2 className="text-3xl font-semibold mb-6">
+				<h2 className="text-2xl sm:text-3xl font-semibold mb-6">
 					แก้ไขข้อมูลลูกค้า - {customer.name}
 				</h2>
 				<CustomerForm customer={customer} />

@@ -24,7 +24,7 @@ const FinancialFilters = ({
   return (
     <div className="flex items-center justify-between flex-wrap gap-3">
       <div>
-        <h2 className="text-3xl font-bold">รายงานการเงิน</h2>
+        <h2 className="text-2xl sm:text-3xl font-bold">รายงานการเงิน</h2>
         <p className="text-gray-600 mt-1">สรุปรายได้ ต้นทุน และกำไร</p>
       </div>
       <div className="flex items-center gap-3 flex-wrap">

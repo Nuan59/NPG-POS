@@ -24,7 +24,7 @@ const Reports = async () => {
 
     return (
         <div className="h-full overflow-y-auto">
-            <h2 className="text-3xl font-semibold prompt">รายงาน</h2>
+            <h2 className="text-2xl sm:text-3xl font-semibold prompt">รายงาน</h2>
 
             <Tabs defaultValue="sales" className="w-full">
                 <TabsList>

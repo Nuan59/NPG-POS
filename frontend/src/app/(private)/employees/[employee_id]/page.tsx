@@ -44,10 +44,10 @@ const ViewEmployee = async ({ params }: ViewEmployeeProps) => {
 
 			<Separator className="my-2" />
 
-			<div className="py-2 grid grid-cols-2 gap-x-5 h-full">
-				<div className="col-span-2 flex items-center justify-between">
+			<div className="py-2 grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-5 h-full">
+				<div className="md:col-span-2 flex items-center justify-between">
 					<div className="place-self-start">
-						<h2 className="text-3xl font-semibold">{employee.name}</h2>
+						<h2 className="text-2xl sm:text-3xl font-semibold">{employee.name}</h2>
 						<h3>{employee.username}</h3>
 					</div>
 

@@ -34,7 +34,7 @@ const TransferStorage = async () => {
 
 			<div className="py-2 grid grid-cols-1 place-content-start gap-x-5 h-full">
 				<div className="col-span-2 flex justify-between">
-					<h2 className="text-3xl font-semibold prompt">โอนสินค้า</h2>
+					<h2 className="text-2xl sm:text-3xl font-semibold prompt">โอนสินค้า</h2>
 				</div>
 				<TransferForm storages={storages} />
 			</div>

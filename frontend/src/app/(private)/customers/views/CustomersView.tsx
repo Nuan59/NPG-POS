@@ -63,9 +63,9 @@ const CustomersView = ({ isAdmin }: CustomersViewProps) => {
 
 	return (
 		<>
-			<div className="grid grid-cols-2">
+			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 				<div>
-					<h2 className="text-3xl font-semibold">ลูกค้า</h2>
+					<h2 className="text-2xl sm:text-3xl font-semibold">ลูกค้า</h2>
 					<h6>รวมทั้งหมด: {customersDisplay.length}</h6>
 				</div>
 

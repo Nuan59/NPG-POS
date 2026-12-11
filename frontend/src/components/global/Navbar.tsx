@@ -123,13 +123,13 @@ export const Navbar = () => {
             className="flex items-center self-stretch shrink-0 -ml-3 sm:-ml-6 group"
           >
             <span
-              className="flex items-center h-full bg-white pl-3 sm:pl-6 pr-9 xl:pr-11 shadow-[inset_0_-3px_0_#F26B1D]"
+              className="flex items-center h-full bg-white pl-3 sm:pl-6 pr-7 sm:pr-9 xl:pr-11 shadow-[inset_0_-3px_0_#F26B1D]"
               style={{ clipPath: "polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%)" }}
             >
               <img
                 src="/logo.png"
                 alt="นพดลมอเตอร์กรุ้ป"
-                className="h-10 xl:h-[52px] w-auto transition-transform group-hover:scale-[1.03]"
+                className="h-8 sm:h-10 xl:h-[52px] w-auto transition-transform group-hover:scale-[1.03]"
               />
             </span>
             <span className="block self-stretch w-[7px] -ml-[18px] bg-[#F26B1D]" style={{ transform: "skewX(-19deg)" }} />
@@ -168,14 +168,15 @@ export const Navbar = () => {
           </div>
 
           {/* ขวา: แจ้งเตือน + ผู้ใช้ */}
-          <div className="flex items-center gap-1.5 sm:gap-2 ml-auto xl:ml-0 shrink-0 text-[#E4E8EE]">
+          {/* 📱 มือถือ: เหลือไอคอนแจ้งเตือน + ปุ่มเมนู (คู่มือ / ออกจากระบบ อยู่ในเมนู) - กันแถบบนล้นจอจนทั้งหน้าถูกย่อ */}
+          <div className="flex items-center gap-1 sm:gap-2 ml-auto xl:ml-0 shrink-0 text-[#E4E8EE]">
             <div className="nav-icon"><BirthdayNotification /></div>
             <div className="nav-icon"><RegistrationExpiryNotification /></div>
             <div className="nav-icon"><NPGNotification /></div>
             <div className="nav-icon"><TaskNotificationIcon /></div>
 
-            {/* ✅ คู่มือการใช้งาน - เปิดได้ทุกคนทุกหน้า */}
-            <div className="nav-icon">
+            {/* ✅ คู่มือการใช้งาน - เปิดได้ทุกคนทุกหน้า (มือถืออยู่ในเมนู) */}
+            <div className="nav-icon-btn hidden sm:flex">
               <Link
                 href="/manual"
                 title="คู่มือการใช้งาน"
@@ -207,16 +208,6 @@ export const Navbar = () => {
               </button>
             </div>
 
-            {/* ออกจากระบบ (มือถือ) */}
-            <button
-              onClick={handleLogout}
-              title="ออกจากระบบ"
-              aria-label="ออกจากระบบ"
-              className="flex sm:hidden nav-icon-btn"
-            >
-              <LogOut size={17} strokeWidth={1.8} />
-            </button>
-
             {/* Hamburger */}
             <button
               onClick={() => setMenuOpen(!menuOpen)}
@@ -232,6 +223,29 @@ export const Navbar = () => {
       {/* เมนูมือถือ / จอเล็ก */}
       {menuOpen && (
         <div className="xl:hidden bg-[#1F252F] border-t border-white/[0.06] px-3 pb-3">
+          {/* 📱 ผู้ใช้ + คู่มือ + ออกจากระบบ (มือถือ) */}
+          <div className="flex sm:hidden items-center gap-2 pt-3">
+            <span
+              className="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold shrink-0"
+              style={{ background: "linear-gradient(145deg, #FF9A52, #E85D10)" }}
+            >
+              {initial}
+            </span>
+            <span className="flex-1 min-w-0 truncate text-[15px] font-semibold text-[#FFB27A]">{displayName}</span>
+            <Link
+              href="/manual"
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center gap-1.5 rounded-xl bg-white/[0.06] px-3 py-2.5 text-sm font-semibold text-[#E2E7EE]"
+            >
+              <HelpCircle size={17} /> คู่มือ
+            </Link>
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-1.5 rounded-xl bg-white/[0.06] px-3 py-2.5 text-sm font-semibold text-[#E2E7EE]"
+            >
+              <LogOut size={16} /> ออก
+            </button>
+          </div>
           <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-7 gap-2 pt-3">
             {visibleItems.map((item) => {
               const Icon = item.icon;
@@ -264,8 +278,8 @@ export const Navbar = () => {
         .nav-icon,
         .nav-icon-btn {
           position: relative;
-          width: 38px;
-          height: 38px;
+          width: 36px;
+          height: 36px;
           flex-shrink: 0;
           border-radius: 9999px;
           background: rgba(255, 255, 255, 0.05);
@@ -274,6 +288,13 @@ export const Navbar = () => {
           justify-content: center;
           color: #e4e8ee;
           transition: background-color 0.2s, border-color 0.2s;
+        }
+        @media (min-width: 640px) {
+          .nav-icon,
+          .nav-icon-btn {
+            width: 38px;
+            height: 38px;
+          }
         }
         .nav-icon:hover,
         .nav-icon-btn:hover {

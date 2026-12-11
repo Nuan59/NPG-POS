@@ -32,7 +32,7 @@ const CreateCustomer = async () => {
         <Separator className="my-2" />
 
         <div className="py-2">
-          <h2 className="text-3xl font-semibold mb-6">ข้อมูลลูกค้า</h2>
+          <h2 className="text-2xl sm:text-3xl font-semibold mb-6">ข้อมูลลูกค้า</h2>
           <CustomerForm />
         </div>
       </div>

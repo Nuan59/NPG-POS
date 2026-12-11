@@ -367,7 +367,7 @@ const BikeForm = ({ storages, bike }: BikeFormProps) => {
       <form
         id="bikeform"
         onSubmit={form.handleSubmit(onSubmit, onInvalid)}
-        className="col-span-2 grid grid-cols-2 mb-5"
+        className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-x-4 mb-5"
       >
         <div className="mt-3 h-full">
           <h4 className="text-lg font-semibold">ข้อมูลสินค้า</h4>

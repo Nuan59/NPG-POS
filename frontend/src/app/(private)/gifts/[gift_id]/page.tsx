@@ -63,7 +63,7 @@ const ViewGift = async ({ params }: ViewGiftProps) => {
       </Breadcrumb>
       <Separator className="my-2" />
 
-      <div className="py-2 grid grid-cols-2 gap-x-5">
+      <div className="py-2 grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-5">
         {/* ซ้าย: ข้อมูล */}
         <div className="col-span-1 space-y-3">
           <div className="flex items-center gap-3">

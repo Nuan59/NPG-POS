@@ -78,9 +78,9 @@ const ViewStorage = async ({ params }: ViewStorageProps) => {
 
 			<Separator className="my-2" />
 
-			<div className="py-2 grid grid-cols-2 gap-x-5">
-				<div className="col-span-2 flex justify-between">
-					<h2 className="text-3xl font-semibold prompt">
+			<div className="py-2 grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-5">
+				<div className="md:col-span-2 flex justify-between">
+					<h2 className="text-2xl sm:text-3xl font-semibold prompt">
 						{storage.storage_name}
 					</h2>
 					<div className="flex items-end flex-col">
@@ -89,7 +89,7 @@ const ViewStorage = async ({ params }: ViewStorageProps) => {
 					</div>
 				</div>
 
-				<div className="col-span-2 h-[570px]">
+				<div className="md:col-span-2 h-[570px]">
 					<ScrollArea className="p-2 h-full">
 						<Table>
 							<TableCaption>

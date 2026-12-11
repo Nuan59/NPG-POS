@@ -57,9 +57,9 @@ const StoragesView = ({ storages }: StoragesViewProps) => {
 				))}
 			</div>
 
-			<div className="grid grid-cols-2">
+			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 				<div>
-					<h2 className="text-3xl font-semibold prompt">{tab === "storage" ? "สถานที่จัดเก็บ" : "ที่มารถ"}</h2>
+					<h2 className="text-2xl sm:text-3xl font-semibold prompt">{tab === "storage" ? "สถานที่จัดเก็บ" : "ที่มารถ"}</h2>
 					{tab === "storage" ? (
 						<h6 className="prompt">รวมทั้งหมด: {StoragesDisplay.length}</h6>
 					) : (

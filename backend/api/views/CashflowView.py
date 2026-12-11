@@ -374,7 +374,7 @@ class CashflowViewSet(viewsets.ViewSet):
             except Exception:
                 current_user_name = ""
             is_admin = str(getattr(request.user, "role", "") or "").lower() in ("adm", "admin", "administrator")
-            from api.views.CashHandoverViewSet import edit_sent_row, cancel_sent_row
+            from api.views.CashHandoverViewSet import cancel_linked_row, cancel_sent_row, edit_linked_row, edit_sent_row, linked_handover
 
             # ✅ เดิมใช้วิธี "ลบทั้งวันแล้วสร้างใหม่ทั้งหมดจากสิ่งที่ browser ส่งมา" ซึ่งถ้ามีหลายคน
             # เปิดวันเดียวกันพร้อมกัน (auto-save คนละเครื่อง/แท็บ) ฝั่งที่บันทึกทีหลังจะลบรายการที่
@@ -387,6 +387,22 @@ class CashflowViewSet(viewsets.ViewSet):
             # 🔒 นโยบายร้าน: ส่งเงินทุกครั้งต้องมี adm รับ → พนักงานพิมพ์ / แก้ยอด "ส่งเงิน" เองไม่ได้
             #    (ส่งได้ทางเดียว: เลือกจากรายการค้างส่ง → ใบรอ adm รับ) เช็คก่อนบันทึกอะไรทั้งนั้น
             if not is_admin:
+                # 🔒 พนักงานลบ / แก้ แถวที่บันทึกไปแล้วไม่ได้ (หน้าเว็บกันไว้ ชั้นนี้กันยิง API ตรง)
+                if (data.get("deletedCashIds") or []) or (data.get("deletedTransferIds") or []):
+                    return Response({"error": "ลบรายการที่บันทึกแล้วได้เฉพาะ adm"}, status=status.HTTP_403_FORBIDDEN)
+                saved = {e.id: e for e in CashflowEntry.objects.filter(date=date_str)}
+                num = lambda v: Decimal(str(v or 0))  # noqa: E731
+                for row in (data.get("cashRows") or []) + (data.get("transferRows") or []):
+                    e = saved.get(row.get("id")) if isinstance(row, dict) else None
+                    if e is None:
+                        continue
+                    if ((row.get("description") or "") != (e.description or "")
+                            or num(row.get("income")) != e.income or num(row.get("expense")) != e.expense
+                            or num(row.get("change")) != e.change or num(row.get("depositReturn")) != e.deposit_return
+                            or num(row.get("cashIn")) != e.cash_in):
+                        if getattr(e, "auto_source", ""):
+                            continue  # แถวอัตโนมัติ: หน้าที่เปิดค้างส่งยอดเก่ามา - ระบบไม่แตะอยู่แล้ว
+                        return Response({"error": "แก้รายการที่บันทึกแล้วได้เฉพาะ adm"}, status=status.HTTP_403_FORBIDDEN)
                 old_sent = dict(CashflowEntry.objects.filter(date=date_str).values_list("id", "sent"))
                 for row in (data.get("cashRows") or []) + (data.get("transferRows") or []):
                     new_sent = Decimal(str(row.get("sent") or 0))
@@ -410,7 +426,13 @@ class CashflowViewSet(viewsets.ViewSet):
                 for i in (deleted_ids or []):
                     e = existing.get(i)
                     if e is not None and is_admin and getattr(e, "auto_source", "") == "handover":
+                        changes.append(f"[{sec}] ลบ + ยกเลิกการส่งเงิน: {_row_text(e)}")
                         cancel_sent_row(e)
+                        existing.pop(i, None)
+                    elif e is not None and is_admin and linked_handover(e):
+                        # ✅ แถวส่งเงินแถวเดียว (รับยอดไม่ตรง / แบบเก่า) → ยกเลิกทั้งใบ รายการกลับไปค้างส่ง
+                        changes.append(f"[{sec}] ลบ + ยกเลิกการส่งเงินทั้งใบ: {_row_text(e)}")
+                        cancel_linked_row(e)
                         existing.pop(i, None)
                 # ✅ adm ลบแถวอัตโนมัติได้ - พนักงานทั่วไปยังลบไม่ได้
                 ids_to_delete = [
@@ -441,6 +463,13 @@ class CashflowViewSet(viewsets.ViewSet):
                     )
                     if row_id and row_id in existing:
                         entry = existing[row_id]
+                        if is_admin and linked_handover(entry):
+                            # ✅ แถวส่งเงินแถวเดียว: adm แก้ยอด → ยอดที่รับของใบแก้ตาม (ชื่อ/ประเภทไม่แตะ)
+                            if Decimal(str(row.get("sent") or 0)) != entry.sent:
+                                old = _row_text(entry)
+                                edit_linked_row(entry, row.get("sent"))
+                                changes.append(f"[{sec}] แก้ยอดส่งเงิน: {old} → {_row_text(entry)}")
+                            continue
                         if getattr(entry, "auto_source", "") == "handover":
                             # ✅ adm แก้ยอดแถวส่งเงินรายรายการ (ไม่เกินยอดเต็ม) - ชื่อ/ประเภทแก้ไม่ได้
                             if is_admin:

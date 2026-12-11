@@ -106,7 +106,7 @@ const StorageForm = ({ storage }: StorageFormProps) => {
 			<form
 				id="storageform"
 				onSubmit={form.handleSubmit(onSubmit)}
-				className="col-span-2 gridmb-5"
+				className="md:col-span-2 gridmb-5"
 			>
 				<div className="mt-3 h-full">
 					<div className="container flex flex-col mt-3 gap-2">

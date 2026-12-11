@@ -67,7 +67,8 @@ const ViewOrder = async ({ params }: ViewOrderParams) => {
 
 	const documentID = `${order.id}`.padStart(8, "0");
 
-	const orderBike = (order.bikes || [])[0];
+	// ✅ ใบขายที่ไม่มีรถผูก (เช่น รถถูกลบไปแล้ว) - เดิมหน้านี้พังทั้งหน้า
+	const orderBike = (order.bikes || [])[0] || ({} as Partial<NonNullable<typeof order.bikes>[number]>);
 	const data = [
 		{ label: "ยี่ห้อ", data: orderBike.brand },
 		{ label: "ชื่อรุ่น", data: orderBike.model_name },
@@ -142,9 +143,9 @@ const ViewOrder = async ({ params }: ViewOrderParams) => {
 
 			<Separator className="my-2" />
 
-			<div className="py-2 grid grid-cols-2 gap-x-5">
+			<div className="py-2 grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-4">
 				<div>
-					<h2 className="text-3xl font-semibold prompt">
+					<h2 className="text-2xl sm:text-3xl font-semibold prompt">
 						การขาย PH-{documentID}
 					</h2>
 				</div>
@@ -184,7 +185,7 @@ const ViewOrder = async ({ params }: ViewOrderParams) => {
 				</div>
 
 				<div className="relative">
-					<Separator orientation="vertical" className="absolute h-[85%]" />
+					<Separator orientation="vertical" className="hidden md:block absolute h-[85%]" />
 
 					<div className="container flex flex-col justify-between h-[85%] overflow-y-auto">
 

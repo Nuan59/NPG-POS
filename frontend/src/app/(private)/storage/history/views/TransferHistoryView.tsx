@@ -67,9 +67,9 @@ const TransferHistoryView = ({ transferHistory }: TransferHistoryViewProps) => {
 			</Breadcrumb>
 
 			<Separator className="my-2" />
-			<div className="grid grid-cols-2">
+			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 				<div>
-					<h2 className="text-3xl font-semibold prompt">ประวัติการโอนย้าย</h2>
+					<h2 className="text-2xl sm:text-3xl font-semibold prompt">ประวัติการโอนย้าย</h2>
 					<h6 className="prompt">รวมทั้งหมด: {historyDisplay.length}</h6>
 				</div>
 
