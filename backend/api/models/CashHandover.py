@@ -30,6 +30,9 @@ class CashHandover(models.Model):
     total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     note = models.TextField(blank=True, default='')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    # ✅ พนักงานเลือกว่าส่งให้ adm คนไหน (adm คนอื่นกดรับแทนได้ - ขึ้น "ส่งให้ A · B รับแทน")
+    send_to = models.CharField(max_length=255, blank=True, default='')
+    send_to_name = models.CharField(max_length=255, blank=True, default='')
 
     received_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     received_by = models.CharField(max_length=255, blank=True, default='')

@@ -19,6 +19,8 @@ interface Handover {
   id: number;
   created_by_name: string;
   created_by_username: string;
+  send_to?: string;      // ✅ พนักงานเลือกส่งให้ adm คนไหน
+  send_to_name?: string;
   total: number;
   note: string;
   status: string;
@@ -57,6 +59,7 @@ export default function CashHandoverAlert() {
   const { data: session, status } = useSession();
   const token = (session as any)?.user?.accessToken as string | undefined;
   const isAdmin = String((session as any)?.user?.role ?? "").toLowerCase() === "adm";
+  const me = String((session as any)?.user?.username ?? "");
 
   const [pending, setPending] = useState<Handover[]>([]);
   const [open, setOpen] = useState(false);
@@ -143,7 +146,9 @@ export default function CashHandoverAlert() {
             </span>
             <div>
               <DialogTitle className="text-lg font-bold text-white">มีคนส่งเงินมา</DialogTitle>
-              <DialogDescription className="text-sm text-white/70">รอ adm กดรับ · ลิ้นชักจะหักเมื่อกดรับ</DialogDescription>
+              <DialogDescription className="text-sm text-white/70">
+                รอกดรับ · ลิ้นชักจะหักเมื่อกดรับ · ส่งให้คนอื่น กดรับแทนได้
+              </DialogDescription>
             </div>
           </div>
           <p className="mt-4 text-xs text-white/60">รวมที่รอรับ</p>
@@ -163,6 +168,11 @@ export default function CashHandoverAlert() {
                     <span className="truncate">{h.created_by_name}</span>
                     {!seen.has(h.id) && <span className="rounded-full bg-[#F26B1D] px-1.5 py-px text-[10px] font-bold text-white">ใหม่</span>}
                   </p>
+                  {!!h.send_to_name && (
+                    <p className={`text-xs font-medium ${h.send_to === me ? "text-[#F26B1D]" : "text-slate-500"}`}>
+                      ส่งให้ {h.send_to === me ? "คุณ" : h.send_to_name}
+                    </p>
+                  )}
                   <button
                     type="button"
                     onClick={() => setExpanded(expanded === h.id ? null : h.id)}
@@ -196,7 +206,7 @@ export default function CashHandoverAlert() {
                   className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
                 >
                   {busy === h.id ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} strokeWidth={3} />}
-                  ได้รับเงินแล้ว
+                  {h.send_to && h.send_to !== me ? `รับแทน ${h.send_to_name}` : "ได้รับเงินแล้ว"}
                 </button>
                 <Link
                   href="/tasks"

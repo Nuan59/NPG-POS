@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 import { Check, X } from "lucide-react";
 import { RowType, TYPE_COLOR, TYPE_FIELDS, TYPE_LABEL, fmt } from "../util/cashflowUtil";
+import SendToPicker, { useReceivers } from "@/components/global/SendToPicker";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -24,6 +25,8 @@ interface SendHistory {
   total: number;
   status: string;
   received_at: string | null;
+  received_by?: string;
+  send_to_name?: string;
   created_at: string;
   items: { description: string; amount: number }[];
 }
@@ -79,6 +82,8 @@ const AddCashflowRowDialog = ({
   // ยอดที่จะส่งของแต่ละรายการ (เริ่มที่ยอดเต็ม) - ส่งไม่เต็ม ส่วนที่เหลืออยู่ในลิ้นชัก รายการนั้นจบ
   const [sendAmt, setSendAmt] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);
+  // ✅ ส่งให้ adm คนไหน
+  const rcv = useReceivers(token, handoverMode);
 
   useEffect(() => {
     if (!handoverMode || !token || unsent !== null) return;
@@ -113,13 +118,16 @@ const AddCashflowRowDialog = ({
   };
 
   const handleSendNow = async () => {
-    if (!pickedItems.length || sending || hasBadAmt) return;
+    if (!pickedItems.length || sending || hasBadAmt || !rcv.ready) return;
     setSending(true);
     try {
       const res = await fetch(`${API_BASE_URL}/cash-handover/send-now/`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ items: pickedItems.map((i) => ({ source: i.source, source_id: i.source_id, amount: amtOf(i) })) }),
+        body: JSON.stringify({
+          items: pickedItems.map((i) => ({ source: i.source, source_id: i.source_id, amount: amtOf(i) })),
+          send_to: rcv.sendTo,
+        }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok) {
@@ -127,7 +135,7 @@ const AddCashflowRowDialog = ({
         if (res.status === 409) setUnsent(null); // โหลดรายการใหม่
         return;
       }
-      toast.success(`ส่งเงินแล้ว ฿${fmt(pickedTotal)} · ${pickedItems.length} รายการ · รอ adm กดรับ (หักลิ้นชักเมื่อ adm รับ)`);
+      toast.success(`ส่งเงินให้ ${rcv.name || "adm"} แล้ว ฿${fmt(pickedTotal)} · ${pickedItems.length} รายการ · รอกดรับ (หักลิ้นชักเมื่อรับ)`);
       onHandoverDone?.();
       onClose();
     } catch {
@@ -272,6 +280,11 @@ const AddCashflowRowDialog = ({
                 <p className="text-[11px] text-red-600 px-1">ยอดที่จะส่งแต่ละรายการต้องมากกว่า 0 และไม่เกินยอดเต็ม</p>
               )}
 
+              {/* ✅ เลือกว่าส่งให้ใคร */}
+              <div className="mt-3">
+                <SendToPicker list={rcv.list} sendTo={rcv.sendTo} setSendTo={rcv.setSendTo} />
+              </div>
+
               {/* ประวัติการส่งล่าสุดของฉัน */}
               {history.length > 0 && (
                 <div className="mt-3 pt-2 border-t">
@@ -280,7 +293,10 @@ const AddCashflowRowDialog = ({
                     <div key={h.id} className="flex justify-between text-xs text-gray-500 py-0.5">
                       <span>
                         {timeTH(h.received_at || h.created_at)} · {h.items.length} รายการ
-                        {h.status === "pending" && <span className="text-orange-600"> · รอ adm รับ</span>}
+                        {h.status === "pending" && (
+                          <span className="text-orange-600"> · รอ {h.send_to_name || "adm"} รับ</span>
+                        )}
+                        {h.status !== "pending" && h.received_by && <span> · {h.received_by} รับแล้ว</span>}
                       </span>
                       <span className="font-medium text-gray-700">{fmt(h.total)}</span>
                     </div>
@@ -320,10 +336,10 @@ const AddCashflowRowDialog = ({
           {handoverMode ? (
             <button
               onClick={handleSendNow}
-              disabled={!pickedItems.length || sending || hasBadAmt}
+              disabled={!pickedItems.length || sending || hasBadAmt || !rcv.ready}
               className="flex-1 bg-orange-600 hover:bg-orange-700 disabled:bg-gray-300 text-white text-sm font-medium py-2 rounded-lg"
             >
-              {sending ? "กำลังส่ง..." : `ส่งเงิน ${fmt(pickedTotal)} บาท`}
+              {sending ? "กำลังส่ง..." : `ส่งเงิน ${fmt(pickedTotal)} บาท${rcv.name ? ` ให้ ${rcv.name}` : ""}`}
             </button>
           ) : (
             <button

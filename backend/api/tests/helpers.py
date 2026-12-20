@@ -3,6 +3,7 @@ from datetime import date, timedelta
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from api import thaitime
 from api.models import Customer, NPGAccount, Order, User
 
 
@@ -33,7 +34,7 @@ def make_customer(name="ลูกค้าทดสอบ"):
 
 def make_order(customer=None, seller=None, **kw):
     fields = dict(
-        sale_date=date.today(), customer=customer or make_customer(), seller=seller,
+        sale_date=thaitime.today(), customer=customer or make_customer(), seller=seller,
         payment_method="เงินสด", registration_status="CPL", total=0, total_price=0,
     )
     fields.update(kw)
@@ -42,7 +43,7 @@ def make_order(customer=None, seller=None, **kw):
 
 def make_npg_account(order=None, installment_amount=50000, count=10, overdue_days=0, **kw):
     order = order or make_order()
-    today = date.today()
+    today = thaitime.today()  # ✅ วันไทย (เครื่องทดสอบเป็น UTC - หลัง 17:00 วันไม่ตรงกับระบบ)
     fields = dict(
         order=order, status="active", account_type="finance", finance_amount=installment_amount * count,
         interest_rate=0, installment_count=count, installment_amount=installment_amount, period_type="รายเดือน",

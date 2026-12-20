@@ -229,7 +229,9 @@ export default function ExecPage({ params }: { params: { token: string } }) {
 							{d.handovers_pending.map((h: Any) => (
 								<div key={h.number} className="flex justify-between gap-3 py-1 text-[15px]">
 									<span>
-										{h.sender} <span className="text-xs text-slate-500">ส่งเมื่อ {thDateTime(h.created_at)}</span>
+										{h.sender}
+										{h.send_to && <span className="text-sm text-slate-600"> → {h.send_to}</span>}{" "}
+										<span className="text-xs text-slate-500">ส่งเมื่อ {thDateTime(h.created_at)}</span>
 									</span>
 									<span className="font-semibold tabular-nums">{money(h.total)}</span>
 								</div>
@@ -254,6 +256,7 @@ export default function ExecPage({ params }: { params: { token: string } }) {
 										</div>
 										<div className="mt-0.5 text-sm text-slate-500">
 											{h.items} รายการ · รับเมื่อ {thDateTime(h.received_at)}
+											{h.send_to && h.send_to !== h.received_by && ` · รับแทน ${h.send_to}`}
 											{h.status === "mismatch" && (
 												<span className="ml-1 rounded bg-rose-100 px-1.5 text-rose-700">
 													ยอดไม่ตรง (ควรได้ {money(h.total)})

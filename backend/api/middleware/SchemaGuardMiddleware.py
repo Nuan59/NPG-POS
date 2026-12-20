@@ -5,6 +5,7 @@
   npg_fees.cash_amount    ยอดเงินสด (แบ่งจ่าย เงินสด + โอน)
   npg_fees.transfer_bank  ธนาคารที่โอน
   tax_invoice.receiver_name  ผู้รับ (คนมารับรถ/ใบ ไม่ใช่ผู้ซื้อเสมอไป)
+  cash_handover.send_to / send_to_name  พนักงานเลือกว่าส่งเงินให้ adm คนไหน
 """
 import threading
 import traceback
@@ -15,6 +16,8 @@ COLUMNS = [
     ("npg_fees", "cash_amount", "NUMERIC(12,2) NULL"),
     ("npg_fees", "transfer_bank", "VARCHAR(100) NOT NULL DEFAULT ''"),
     ("tax_invoice", "receiver_name", "VARCHAR(255) NOT NULL DEFAULT ''"),
+    ("cash_handover", "send_to", "VARCHAR(255) NOT NULL DEFAULT ''"),
+    ("cash_handover", "send_to_name", "VARCHAR(255) NOT NULL DEFAULT ''"),
 ]
 
 _done = False

@@ -8,6 +8,7 @@ import { Banknote, ChevronDown, Send, CheckCircle2, AlertTriangle, Clock, X, Pen
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import SendToPicker, { useReceivers } from "@/components/global/SendToPicker";
 import {
   Dialog,
   DialogContent,
@@ -37,6 +38,8 @@ interface Handover {
   status: "pending" | "received" | "mismatch" | "excluded";
   received_amount: number | null;
   received_by: string;
+  send_to?: string;      // ✅ พนักงานเลือกส่งให้ adm คนไหน
+  send_to_name?: string;
   received_at: string | null;
   received_note: string;
   created_at: string;
@@ -128,6 +131,8 @@ export default function CashHandoverPanel() {
 
   const [sendOpen, setSendOpen] = useState(false);
   const [sendNote, setSendNote] = useState("");
+  const rcv = useReceivers(token, !isReviewer);
+  const me = String((session as any)?.user?.username ?? "");
   const [busy, setBusy] = useState(false);
 
   const [mismatchFor, setMismatchFor] = useState<Handover | null>(null);
@@ -213,9 +218,10 @@ export default function CashHandoverPanel() {
         body: JSON.stringify({
           items: selectedItems.map((i) => ({ source: i.source, source_id: i.source_id })),
           note: sendNote,
+          send_to: rcv.sendTo,
         }),
       });
-      toast.success(`ส่งเงินแล้ว ${baht(selectedTotal)} หักเงินในลิ้นชักให้แล้ว`);
+      toast.success(`ส่งเงินให้ ${rcv.name || "adm"} แล้ว ${baht(selectedTotal)} · รอกดรับ (หักลิ้นชักเมื่อรับ)`);
       setSendOpen(false);
       setSendNote("");
       load();
@@ -380,13 +386,20 @@ export default function CashHandoverPanel() {
                       <div className="divide-y">{h.items.map((i) => <ItemRow key={keyOf(i)} item={i} />)}</div>
                       {h.status !== "pending" && !isSelfSent(h) && (
                         <p className="text-xs text-gray-500 mt-2">
-                          ส่งให้ <b>{h.received_by}</b> (adm) · รับ {baht(h.received_amount ?? 0)} เมื่อ {when(h.received_at)}
+                          {h.send_to_name && h.send_to_name !== h.received_by ? (
+                            <>ส่งให้ <b>{h.send_to_name}</b> · <b>{h.received_by}</b> รับแทน</>
+                          ) : (
+                            <>รับโดย <b>{h.received_by}</b></>
+                          )}{" "}
+                          · {baht(h.received_amount ?? 0)} เมื่อ {when(h.received_at)}
                           {h.received_note && ` · ${h.received_note}`}
                         </p>
                       )}
                       {h.note && <p className="text-xs text-gray-500 mt-1">หมายเหตุ: {h.note}</p>}
                       {h.status === "pending" && (
-                        <p className="text-xs text-amber-700 mt-2">รอ adm กดรับเงิน · ยังไม่หักลิ้นชัก</p>
+                        <p className="text-xs text-amber-700 mt-2">
+                          รอ <b>{h.send_to_name || "adm"}</b> กดรับเงิน · ยังไม่หักลิ้นชัก
+                        </p>
                       )}
                       {h.status === "pending" && (
                         <Button variant="outline" size="sm" className="mt-2 gap-1 text-red-600" onClick={() => cancel(h)}>
@@ -420,6 +433,15 @@ export default function CashHandoverPanel() {
                       <div className="min-w-0">
                         <p className="font-medium">
                           {h.created_by_name}
+                          {h.send_to_name && (
+                            <span
+                              className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium ${
+                                h.send_to === me ? "bg-orange-100 text-orange-700" : "bg-slate-100 text-slate-600"
+                              }`}
+                            >
+                              ส่งให้ {h.send_to === me ? "คุณ" : h.send_to_name}
+                            </span>
+                          )}
                         </p>
                         <p className="text-xs text-gray-400">
                           ส่งเมื่อ {when(h.created_at)} · {h.items.length} รายการ
@@ -636,6 +658,9 @@ export default function CashHandoverPanel() {
                         <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-800">
                           {isSelfSent(h) ? "ไม่มี adm รับ (แบบเดิม)" : <>รับ <b>{h.received_by || "-"}</b></>}
                         </span>
+                        {!!h.send_to_name && h.send_to_name !== h.received_by && !isSelfSent(h) && (
+                          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800">รับแทน {h.send_to_name}</span>
+                        )}
                       </span>
                       <span className="text-xs text-gray-400">{when(h.received_at)} · {h.items.length} รายการ</span>
                       <StatusChip h={h} />
@@ -653,7 +678,11 @@ export default function CashHandoverPanel() {
                     <div className="pb-3 pl-6">
                       <div className="divide-y">{h.items.map((i) => <ItemRow key={keyOf(i)} item={i} />)}</div>
                       <p className="text-xs text-gray-500 mt-2">
-                        {isSelfSent(h) ? "ส่งเอง (แบบเดิม ไม่มี adm รับ)" : `${h.received_by} รับ ${baht(h.received_amount ?? 0)}`}
+                        {isSelfSent(h)
+                          ? "ส่งเอง (แบบเดิม ไม่มี adm รับ)"
+                          : `${h.received_by} รับ ${baht(h.received_amount ?? 0)}${
+                              h.send_to_name && h.send_to_name !== h.received_by ? ` (แทน ${h.send_to_name})` : ""
+                            }`}
                         {h.note && ` · ${h.note}`}
                         {h.received_note && ` · ${h.received_note}`}
                       </p>
@@ -741,19 +770,20 @@ export default function CashHandoverPanel() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>ส่งเงิน {baht(selectedTotal)}</DialogTitle>
-            <DialogDescription>{selectedItems.length} รายการ · หักออกจากเงินสดในลิ้นชักวันนี้ทันที</DialogDescription>
+            <DialogDescription>{selectedItems.length} รายการ · หักออกจากเงินสดในลิ้นชักเมื่อผู้รับกดรับ</DialogDescription>
           </DialogHeader>
           <div className="max-h-56 overflow-y-auto divide-y border rounded-lg px-3">
             {selectedItems.map((i) => <ItemRow key={keyOf(i)} item={i} />)}
           </div>
+          <SendToPicker list={rcv.list} sendTo={rcv.sendTo} setSendTo={rcv.setSendTo} />
           <div>
             <label htmlFor="send-note" className="text-sm font-medium">หมายเหตุ (ถ้ามี)</label>
             <Textarea id="send-note" value={sendNote} onChange={(e) => setSendNote(e.target.value)} placeholder="เช่น ฝากไว้ในลิ้นชักโต๊ะ" />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setSendOpen(false)} disabled={busy}>ยกเลิก</Button>
-            <Button onClick={submit} disabled={busy} className="gap-2 bg-orange-600 hover:bg-orange-700">
-              <Send size={16} /> {busy ? "กำลังส่ง..." : "ยืนยันส่งเงิน"}
+            <Button onClick={submit} disabled={busy || !rcv.ready} className="gap-2 bg-orange-600 hover:bg-orange-700">
+              <Send size={16} /> {busy ? "กำลังส่ง..." : `ยืนยันส่งเงิน${rcv.name ? ` ให้ ${rcv.name}` : ""}`}
             </Button>
           </DialogFooter>
         </DialogContent>
