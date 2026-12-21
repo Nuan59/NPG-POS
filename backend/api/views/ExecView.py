@@ -148,6 +148,7 @@ def _handover_row(h, names):
     return {
         "number": f"HO-{h.id:06d}",
         "sender": h.created_by_name or names.get(h.created_by_username, h.created_by_username),
+        "send_to": getattr(h, "send_to_name", "") or "",
         "total": _f(h.total),
         "status": h.status,
         "status_label": STATUS_LABEL.get(h.status, h.status),

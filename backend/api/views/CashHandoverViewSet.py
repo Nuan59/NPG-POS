@@ -18,7 +18,9 @@
                                             รับครบ → ลงแถว "ส่งเงิน" 1 แถวต่อ 1 รายการ (auto_source=handover) หักลิ้นชักวันที่รับ
                                             ยอดไม่ตรง → แถว "ส่งเงิน" แถวเดียวตามยอดที่รับจริง (status=mismatch)
   POST   /cash-handover/<id>/cancel/       (เจ้าของใบ / adm ขณะยัง pending) ยกเลิกใบ รายการกลับไปค้างส่ง
-  GET    /cash-handover/summary/           ตัวเลขสำหรับ badge
+  GET    /cash-handover/summary/           ตัวเลขสำหรับ badge (adm: pending_to_me = ใบที่ส่งให้ตัวเอง)
+  GET    /cash-handover/receivers/         adm ที่เลือกส่งให้ได้ (submit / send-now รับ send_to = username ของ adm
+                                            มี adm คนเดียว = ไม่ต้องส่ง / adm คนอื่นรับแทนได้ ขึ้น "รับแทน")
 
   ✅ adm แก้ได้ทุกอย่าง
   POST   /cash-handover/receive-direct/       { username, items, received_amount?, note? }  รับเงินแทน (พนักงานยังไม่ได้กดส่ง)
@@ -91,6 +93,44 @@ def _admin_usernames():
         return set(User.objects.filter(role__iexact='adm').values_list('username', flat=True))
     except Exception:
         return set()
+
+
+def _receivers():
+    """adm ที่รับเงินได้ (เรียงตามชื่อ) → [{username, name}]"""
+    out = []
+    for u in User.objects.filter(role__iexact='adm', is_active=True).order_by('name', 'username'):
+        out.append({'username': u.username, 'name': _display_name(u)})
+    return out
+
+
+def _pick_receiver(raw):
+    """
+    adm ที่พนักงานเลือกส่งให้ → ((username, name), None) หรือ (None, Response error)
+    มี adm คนเดียว = ไม่ต้องเลือก (ส่งให้คนนั้นเอง)
+    """
+    admins = _receivers()
+    raw = (raw or '').strip() if isinstance(raw, str) else ''
+    if not raw:
+        if len(admins) == 1:
+            return (admins[0]['username'], admins[0]['name']), None
+        if not admins:
+            return ('', ''), None  # ยังไม่มี adm ในระบบ - ไม่บังคับ
+        return None, Response({'error': 'กรุณาเลือกว่าส่งเงินให้ใคร'}, status=status.HTTP_400_BAD_REQUEST)
+    hit = next((a for a in admins if a['username'] == raw), None)
+    if not hit:
+        return None, Response({'error': 'ผู้รับต้องเป็น adm เท่านั้น'}, status=status.HTTP_400_BAD_REQUEST)
+    return (hit['username'], hit['name']), None
+
+
+def _who(h, receiver):
+    """ข้อความ ใครส่ง → ใครรับ (ส่งให้คนหนึ่ง อีกคนรับแทน = "A → B (รับแทน C)")"""
+    sender = h.created_by_name or h.created_by_username
+    to = getattr(h, 'send_to_name', '') or ''
+    if not receiver or receiver == sender:
+        return sender
+    if to and to != receiver:
+        return f"{sender} → {receiver} (รับแทน {to})"
+    return f"{sender} → {receiver}"
 
 
 def _sent_keys():
@@ -257,6 +297,8 @@ def _handover_json(h, per_item_ids=None):
         'total': float(h.total),
         'note': h.note,
         'status': h.status,
+        'send_to': getattr(h, 'send_to', '') or '',
+        'send_to_name': getattr(h, 'send_to_name', '') or '',
         'received_amount': float(h.received_amount) if h.received_amount is not None else None,
         'received_by': h.received_by,
         'received_at': h.received_at,
@@ -319,10 +361,9 @@ def _sync_cashflow(h, amount, receiver):
             entry.delete()
         h.cashflow_entry_id = None
         return
-    sender = h.created_by_name or h.created_by_username
     receiver = receiver or h.received_by
-    # ✅ ไม่มีเลขใบแล้ว - บอกแค่ใครส่ง (→ ใครรับ ถ้าเป็นคนละคน) กี่รายการ
-    who = sender if not receiver or receiver == sender else f"{sender} → {receiver}"
+    # ✅ ไม่มีเลขใบแล้ว - บอกแค่ใครส่ง → ใครรับ กี่รายการ
+    who = _who(h, receiver)
     desc = f"ส่งเงิน · {who} · {h.items.count()} รายการ"[:255]
     if entry:
         entry.income = 0
@@ -340,14 +381,13 @@ def _sync_cashflow(h, amount, receiver):
 
 def _post_item_rows(h, receiver):
     """✅ แถว "ส่งเงิน" 1 แถวต่อ 1 รายการ (หักลิ้นชักวันนี้) - ลงตอน adm รับเงิน"""
-    sender = h.created_by_name or h.created_by_username
-    who = sender if sender == receiver else f"{sender} → {receiver}"
+    who = _who(h, receiver)
     today = _today_bkk()
     seq = (CashflowEntry.objects.filter(date=today, section='cash').aggregate(m=Max('seq'))['m'] or -1) + 1
     for item in h.items.order_by('id'):
         CashflowEntry.objects.create(
             date=today, section='cash', seq=seq,
-            description=_item_row_desc(item, _item_full(item.source, item.source_id)),
+            description=_item_row_desc(item, _item_full(item.source, item.source_id), who),
             sent=item.amount, created_by=who[:255],
             auto_source=ITEM_ROW, auto_source_id=item.id,
         )
@@ -388,10 +428,13 @@ def _baht(x):
     return f"{x:,.0f}" if x == x.to_integral_value() else f"{x:,.2f}"
 
 
-def _item_row_desc(item, full=None):
+def _item_row_desc(item, full=None, who=None):
+    """แถว "ส่งเงิน" รายรายการ - ท้ายแถวบอก ใครส่ง → ใครรับ (who=None = คงท้ายเดิมของแถว ตอนแก้ยอด)"""
     desc = f"ส่งเงิน · {item.description}"
     if full is not None and item.amount < full:
         desc += f" (ส่ง {_baht(item.amount)} จาก {_baht(full)})"
+    if who:
+        desc += f" · {who}"
     return desc[:255]
 
 
@@ -448,7 +491,7 @@ def edit_sent_row(entry, new_amount):
     item.amount = amount
     item.save(update_fields=['amount'])
     entry.sent = amount
-    entry.description = _item_row_desc(item, full)
+    entry.description = _item_row_desc(item, full, _who(item.handover, item.handover.received_by))
     entry.save(update_fields=['sent', 'description'])
     _sync_handover_totals(item.handover)
 
@@ -529,7 +572,7 @@ def fit_handover_to_source(source, source_id):
                 item.amount = full
                 item.save(update_fields=['amount'])
                 row.sent = full
-                row.description = _item_row_desc(item, full)
+                row.description = _item_row_desc(item, full, _who(h, h.received_by))
                 row.save(update_fields=['sent', 'description'])
                 _sync_handover_totals(h)
                 return
@@ -667,11 +710,18 @@ class CashHandoverViewSet(viewsets.ViewSet):
         data = {'unsent_count': 0, 'unsent_total': 0.0, 'pending_to_receive': 0}
         if _is_reviewer(request):
             data['pending_to_receive'] = CashHandover.objects.filter(status='pending').count()
+            # ✅ ใบที่พนักงานเลือกส่งให้ adm คนนี้
+            data['pending_to_me'] = CashHandover.objects.filter(status='pending', send_to=request.user.username).count()
         else:
             rows = _collect_unsent(request.user.username)
             data['unsent_count'] = len(rows)
             data['unsent_total'] = float(sum(r['amount'] for r in rows))
         return Response(data)
+
+    @action(detail=False, methods=['get'])
+    def receivers(self, request):
+        """GET /cash-handover/receivers/ - adm ที่เลือกส่งเงินให้ได้"""
+        return Response(_receivers())
 
     @action(detail=False, methods=['post'])
     def submit(self, request):
@@ -688,6 +738,9 @@ class CashHandoverViewSet(viewsets.ViewSet):
                 status=status.HTTP_409_CONFLICT,
             )
 
+        to, err = _pick_receiver(request.data.get('send_to'))
+        if err:
+            return err
         try:
             with transaction.atomic():
                 h = CashHandover.objects.create(
@@ -695,6 +748,7 @@ class CashHandoverViewSet(viewsets.ViewSet):
                     created_by_name=_display_name(request.user),
                     total=sum(r['amount'] for r in chosen),
                     note=(request.data.get('note') or '').strip(),
+                    send_to=to[0], send_to_name=to[1],
                 )
                 CashHandoverItem.objects.bulk_create([
                     CashHandoverItem(
@@ -753,11 +807,15 @@ class CashHandoverViewSet(viewsets.ViewSet):
                 r['amount'] = amount
             chosen.append(r)
 
+        to, err = _pick_receiver(request.data.get('send_to'))
+        if err:
+            return err
         try:
             with transaction.atomic():
                 # 🔒 ส่งแล้ว = ใบรอ adm รับ (ยังไม่หักลิ้นชัก) - adm กดรับแล้วถึงลงแถว "ส่งเงิน"
                 h = self._create_handover(
                     request.user.username, chosen, (request.data.get('note') or '').strip(), status_value='pending',
+                    send_to=to,
                 )
         except IntegrityError:
             return Response({'error': 'มีรายการถูกส่งซ้ำ กรุณารีเฟรชแล้วลองใหม่'}, status=status.HTTP_409_CONFLICT)
@@ -829,7 +887,7 @@ class CashHandoverViewSet(viewsets.ViewSet):
             )
         return username, rows, None
 
-    def _create_handover(self, username, rows, note, status_value='pending'):
+    def _create_handover(self, username, rows, note, status_value='pending', send_to=('', '')):
         name = User.objects.filter(username=username).values_list('name', flat=True).first() if username else ''
         h = CashHandover.objects.create(
             created_by_username=username,
@@ -837,6 +895,7 @@ class CashHandoverViewSet(viewsets.ViewSet):
             total=sum((r['amount'] for r in rows), Decimal('0')),
             note=note,
             status=status_value,
+            send_to=send_to[0], send_to_name=send_to[1],
         )
         CashHandoverItem.objects.bulk_create([
             CashHandoverItem(
@@ -863,7 +922,8 @@ class CashHandoverViewSet(viewsets.ViewSet):
                 return err
         try:
             with transaction.atomic():
-                h = self._create_handover(username, rows, 'adm รับเงินแทน')
+                h = self._create_handover(username, rows, 'adm รับเงินแทน',
+                                          send_to=(request.user.username, _display_name(request.user)))
                 h = CashHandover.objects.select_for_update().get(pk=h.pk)
                 self._mark_received(h, h.total if received is None else received, request)
         except IntegrityError:
