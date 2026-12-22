@@ -1,22 +1,10 @@
 // calculations.ts
 // วางไฟล์นี้ใน: src/app/(private)/sales/[sale_id]/edit/components/
 
-// ✅ รายชื่อไฟแนนซ์ทั้งหมด (ต้องตรงกับ dropdown ที่เลือกได้จริงในระบบ)
-// แก้ที่นี่ที่เดียว ทุกฟังก์ชันในไฟล์นี้ใช้ร่วมกัน กันปัญหาลืมเพิ่มเจ้าใหม่บางจุดแบบที่เคยเกิดมาก่อน
-const FINANCE_PROVIDERS = [
-  "Cathay",
-  "ทรัพย์สยาม",
-  "NPG",
-  "Summit",
-  "S Leasing",
-  "CIMB",
-  "World Lease",
-  "เงินติดล้อ",
-  "ไฟแนนซ์",
-];
+// ✅ ไฟแนนซ์ = ทุกค่าที่ไม่ใช่เงินสด (รายชื่อไฟแนนซ์มาจากเมนู ใบเสร็จ → ไฟแนนซ์ เพิ่มเจ้าใหม่ได้โดยไม่ต้องแก้โค้ด)
+import { isFinanceMethod as isFinanceName } from "@/lib/financeMethod";
 
-const checkIsFinance = (paymentMethod: string): boolean =>
-  FINANCE_PROVIDERS.includes(paymentMethod);
+const checkIsFinance = (paymentMethod: string): boolean => isFinanceName(paymentMethod);
 
 /**
  * แปลงค่าเป็นตัวเลข

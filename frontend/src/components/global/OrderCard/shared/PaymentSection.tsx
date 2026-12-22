@@ -1,4 +1,5 @@
 import React from "react";
+import { useFinanceNames } from "@/lib/finance";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -169,16 +170,6 @@ interface FinanceSectionProps {
   setDownPaymentNextPaymentDate: (value: string) => void;
 }
 
-const FINANCE_PROVIDERS: FinanceProvider[] = [
-  "Cathay",
-  "ทรัพย์สยาม",
-  "NPG",
-  "Summit",
-  "S Leasing",
-  "CIMB",
-  "World Lease",
-  "เงินติดล้อ",
-];
 
 /**
  * ฟิลด์ไฟแนนซ์ - render เป็นแถวต่อในกล่องราคาของ SaleOrderForm
@@ -214,6 +205,8 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
   downPaymentNextPaymentDate,
   setDownPaymentNextPaymentDate,
 }) => {
+  // ✅ รายชื่อไฟแนนซ์จากเมนู ใบเสร็จ → ไฟแนนซ์ (adm เพิ่มเจ้าใหม่ได้เอง) + NPG
+  const financeNames = useFinanceNames(financeProvider);
   // ✅ ใช้สูตรกลางจาก Financecalculations (เดิมเขียนซ้ำกับ index.tsx)
   const { remainingBalance: downPaymentRemainingBalance, perRemainingInstallment: downPaymentPerRemainingInstallment } =
     React.useMemo(
@@ -243,7 +236,7 @@ export const FinanceSection: React.FC<FinanceSectionProps> = ({
         <Select value={financeProvider} onValueChange={(val) => setFinanceProvider(val as FinanceProvider)}>
           <SelectTrigger className="w-36 h-9 text-sm bg-white">{financeProvider || "เลือก"}</SelectTrigger>
           <SelectContent>
-            {FINANCE_PROVIDERS.map((p) => (
+            {financeNames.map((p) => (
               <SelectItem key={p} value={p}>
                 {p}
               </SelectItem>

@@ -4,18 +4,21 @@
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bike as BikeIcon, Calculator, FileInput, Receipt } from "lucide-react";
+import { Bike as BikeIcon, Building2, Calculator, FileInput, Receipt } from "lucide-react";
 import ReceiptRegister from "./components/ReceiptRegister";
 import BikeHistory from "./components/BikeHistory";
 import InputTaxTab from "./components/InputTaxTab";
 import TaxSummaryTab from "./components/TaxSummaryTab";
+import FinanceTab from "./components/FinanceTab";
 
-type Tab = "receipts" | "bike" | "input_tax" | "tax_summary";
+type Tab = "receipts" | "bike" | "input_tax" | "tax_summary" | "finance";
 
 export default function ReceiptsAndHistoryPage() {
   const { data: session, status } = useSession();
   // 🔒 สรุปภาษี (ยอดภาษีซื้อ-ขาย) เฉพาะ adm
   const reviewer = ["adm", "admin", "administrator"].includes(String((session as any)?.user?.role ?? "").toLowerCase());
+  // ไฟแนนซ์: adm แก้ได้ / ผู้ตรวจสอบดูได้
+  const financeViewer = reviewer || String((session as any)?.user?.role ?? "").toLowerCase() === "mon";
   const router = useRouter();
   const searchParams = useSearchParams();
   const bikeFromUrl = searchParams.get("bike");
@@ -35,6 +38,7 @@ export default function ReceiptsAndHistoryPage() {
     { id: "bike", label: "ประวัติรถ", icon: BikeIcon },
     { id: "input_tax", label: "ใบกำกับภาษีซื้อ", icon: FileInput },
     ...(reviewer ? [{ id: "tax_summary" as Tab, label: "สรุปภาษี", icon: Calculator }] : []),
+    ...(financeViewer ? [{ id: "finance" as Tab, label: "ไฟแนนซ์", icon: Building2 }] : []),
   ];
 
   return (
@@ -62,6 +66,7 @@ export default function ReceiptsAndHistoryPage() {
       {tab === "bike" && <BikeHistory key={bikeFromUrl || "none"} bikeIdFromUrl={bikeFromUrl} />}
       {tab === "input_tax" && <InputTaxTab />}
       {tab === "tax_summary" && reviewer && <TaxSummaryTab />}
+      {tab === "finance" && financeViewer && <FinanceTab />}
     </div>
   );
 }

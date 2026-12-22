@@ -13,7 +13,7 @@ from datetime import date, datetime
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from api import activity, tax_invoices
+from api import activity, finance_companies, tax_invoices, thaitime
 from api.models import Order
 
 
@@ -68,17 +68,36 @@ def _defaults(order):
             desc += f" เลขตัวถัง {bike.chassi}"
         if getattr(bike, "engine", ""):
             desc += f" เลขเครื่อง {bike.engine}"
-    return {
-        "amount": round(amount, 2),
+    customer = {
         "buyer_name": c.name if c else "",
         "buyer_address": _address(c),
         "buyer_tax_id": (c.id_card_number or "") if c else "",
         "buyer_branch": "",
         "buyer_phone": (c.phone or "") if c else "",
+    }
+    out = {
+        "amount": round(amount, 2),
+        **customer,
         "receiver_name": "",  # ✅ ผู้รับ (คนมารับรถ/ใบ) ไม่ใช่ผู้ซื้อเสมอไป - กรอกใน POS
         "item_description": desc[:500],
-        "issue_date": date.today().isoformat(),
+        "issue_date": thaitime.today().isoformat(),
+        "customer_buyer": customer,
+        "finance_company": None,
     }
+    # ✅ ขายผ่านไฟแนนซ์ → ตั้งต้นออกในนามบริษัทไฟแนนซ์ (ข้อมูลจาก ใบเสร็จ → ไฟแนนซ์) / NPG = ผ่อนร้าน ออกในนามลูกค้า
+    fin = finance_companies.find(order.finance_provider) or finance_companies.find(order.payment_method)
+    if fin:
+        fin_buyer = {
+            "buyer_name": fin["legal_name"] or fin["name"],
+            "buyer_address": fin["address"],
+            "buyer_tax_id": fin["tax_id"],
+            "buyer_branch": fin["branch"],
+            "buyer_phone": fin["phone"],
+        }
+        out.update(fin_buyer)
+        out["finance_company"] = {"id": fin["id"], "name": fin["name"], "tax_ready": fin["tax_ready"],
+                                  "buyer": fin_buyer}
+    return out
 
 
 @api_view(["GET", "POST"])
@@ -134,7 +153,7 @@ def _issue(request):
         issue_date = datetime.strptime(str(d.get("issue_date") or base["issue_date"]), "%Y-%m-%d").date()
     except ValueError:
         return Response({"error": "วันที่ไม่ถูกต้อง"}, status=400)
-    if issue_date > date.today():
+    if issue_date > thaitime.today():
         return Response({"error": "วันที่ออกใบต้องไม่เกินวันนี้"}, status=400)
 
     def val(k):

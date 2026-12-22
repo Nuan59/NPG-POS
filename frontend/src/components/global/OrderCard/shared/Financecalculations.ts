@@ -8,7 +8,8 @@ import { useEffect, useMemo, useState } from "react";
  */
 
 // ================== TYPES ==================
-export type FinanceProvider = "Cathay" | "ทรัพย์สยาม" | "NPG" | "Summit" | "S Leasing" | "CIMB" | "World Lease" | "เงินติดล้อ" | "";
+// ชื่อไฟแนนซ์ (มาจากเมนู ใบเสร็จ → ไฟแนนซ์ / "NPG" = ผ่อนกับร้าน / "" = ยังไม่เลือก)
+export type FinanceProvider = string;
 export type NpgPeriod = "รายวัน" | "รายสัปดาห์" | "รายเดือน" | "รายปี" | "";
 
 // ✅ รอบตัดงวด NPG -> 1 งวดเท่ากับกี่เดือน (ดอกเบี้ยกรอกเป็น % ต่อเดือนเสมอ)
