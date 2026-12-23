@@ -13,6 +13,6 @@ export interface IEmployee {
   name: string;
   username: string;
   password?: string;
-  role: "adm" | "emp";
+  role: "adm" | "emp" | "mon";
   permissions?: IEmployeePermissions;
 }

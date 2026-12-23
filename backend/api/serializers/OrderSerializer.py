@@ -33,6 +33,7 @@ class OrderSerializer(serializers.ModelSerializer):
     
     # ข้อมูลพนักงาน
     salesperson = serializers.ReadOnlyField(source='seller.name')
+    transaction_type = serializers.ReadOnlyField()  # อ่านอย่างเดียว - เปลี่ยนประเภทงานผ่าน API แก้ไขไม่ได้
     
     # ข้อมูลสินค้าและของแถม (nested)
     bikes = BikeSerializer(many=True, read_only=True)
@@ -89,6 +90,7 @@ class OrderSerializer(serializers.ModelSerializer):
         fields = [
             # ข้อมูลหลัก
             'id',
+            'transaction_type',     # ขาย / ซ่อม / ต่อภาษี+พรบ / อื่นๆ (ใบกำกับภาษีออกได้เฉพาะ ขาย)
             'sale_date',
             'seller',
             'customer',

@@ -113,7 +113,9 @@ def tax_invoice_list(request):
         return Response({
             "invoices": tax_invoices.list_for_order(order.id),
             "defaults": _defaults(order),
-            "can_issue": can_issue(request.user),
+            # ✅ ออกได้เฉพาะงานขายรถ (เงินสด / ไฟแนนซ์) - งานซ่อม ต่อภาษี อื่นๆ ไม่มีใบกำกับภาษี
+            "is_sale": order.transaction_type == "ขาย",
+            "can_issue": can_issue(request.user) and order.transaction_type == "ขาย",
             "can_cancel": activity.is_admin(request.user),
             "vat_rate": float(tax_invoices.VAT_RATE),
         })
@@ -136,7 +138,7 @@ def _issue(request):
     except (Order.DoesNotExist, TypeError, ValueError):
         return Response({"error": "ไม่พบรายการขาย"}, status=404)
     if order.transaction_type != "ขาย":
-        return Response({"error": "ออกใบกำกับภาษีได้เฉพาะรายการขาย"}, status=400)
+        return Response({"error": "ออกใบกำกับภาษีได้เฉพาะรายการขายรถ (เงินสด / ไฟแนนซ์) เท่านั้น"}, status=400)
     existing = tax_invoices.active_for_order(order.id)
     if existing:
         return Response({"error": f"รายการนี้ออกใบกำกับภาษีแล้ว ({existing['number']}) - ต้องให้ adm ยกเลิกใบเดิมก่อน",

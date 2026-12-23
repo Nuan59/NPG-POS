@@ -17,7 +17,6 @@ import Link from "next/link";
 import { handleFilter } from "@/app/hooks/useFilter";
 import TableLoading from "@/components/global/TableLoading";
 import WorkHoursSettings from "../components/WorkHoursSettings";
-import ExecLinkCard from "../components/ExecLinkCard";
 import TaskBoard from "../components/TaskBoard";
 import EmployeeTabs, { EmployeeTab } from "../components/EmployeeTabs";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -72,7 +71,6 @@ const EmployeesView = ({ employees }: EmployeesViewProps) => {
 
 			{tab === "staff" && (
 				<>
-					<ExecLinkCard />
 					<WorkHoursSettings />
 					<Suspense fallback={<TableLoading />}>
 						<ScrollArea className="mt-3">

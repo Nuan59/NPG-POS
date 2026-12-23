@@ -9,13 +9,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Eye, MoreHorizontal, Pencil, Trash2, ShieldCheck, Ban, CheckCircle2 } from "lucide-react";
+import { Eye, MoreHorizontal, Pencil, Trash2, ShieldCheck, Ban, CheckCircle2, Link2 } from "lucide-react";
 import Link from "next/link";
 import { IEmployee } from "@/types/IEmployee";
 import { Badge } from "@/components/ui/badge";
 import { getSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import PermissionsDialog from "./PermissionsDialog";
+import AuditorLinkDialog from "./AuditorLinkDialog";
 import { toggleEmployeeActive } from "@/services/EmployeeService";
 
 const API_BASE_URL =
@@ -61,6 +62,7 @@ export const EmployeeColumns: ColumnDef<IEmployee>[] = [
       const router = useRouter();
       const [permissionsDialogOpen, setPermissionsDialogOpen] = useState(false);
       const [dropdownOpen, setDropdownOpen] = useState(false);
+      const [linkOpen, setLinkOpen] = useState(false);
 
       const handleDelete = async () => {
         const ok = window.confirm(
@@ -184,6 +186,20 @@ export const EmployeeColumns: ColumnDef<IEmployee>[] = [
                 </DropdownMenuItem>
               )}
 
+              {/* ✅ ลิงก์ผู้ตรวจสอบ (1 บัญชี 1 ลิงก์) - adm เท่านั้น (backend เช็คซ้ำ) */}
+              {employee.role === "mon" && (
+                <DropdownMenuItem
+                  onClick={() => {
+                    setDropdownOpen(false);
+                    setLinkOpen(true);
+                  }}
+                  className="flex justify-between text-orange-700 focus:text-orange-700"
+                >
+                  <Link2 className="opacity-60" />
+                  ลิงก์ผู้ตรวจสอบ
+                </DropdownMenuItem>
+              )}
+
               {/* ✅ เปิด/ปิดการใช้งาน (เฉพาะผู้จัดการกดได้จริง, ห้ามปิดตัวเอง - เช็คใน handler) */}
               <DropdownMenuItem
                 onClick={handleToggleActive}
@@ -209,6 +225,15 @@ export const EmployeeColumns: ColumnDef<IEmployee>[] = [
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+
+          {employee.role === "mon" && (
+            <AuditorLinkDialog
+              username={employee.username}
+              name={employee.name || employee.username}
+              open={linkOpen}
+              onOpenChange={setLinkOpen}
+            />
+          )}
 
           <PermissionsDialog
             employee={employee}

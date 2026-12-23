@@ -1,5 +1,5 @@
 "use client";
-// ✅ แจ้งเตือน adm ทันทีเมื่อพนักงานกด "ส่งเงิน" (หน้าต่างเดียว ไม่มีแท็บ)
+// ✅ แจ้งเตือน adm / ผู้ตรวจสอบ ทันทีเมื่อพนักงานกด "ส่งเงิน" (หน้าต่างเดียว ไม่มีแท็บ)
 // เช็คใบส่งเงินที่รอรับทุก 15 วินาที (+ ตอนกลับมาที่หน้าเว็บ) → มีใบใหม่ที่ยังไม่เคยเห็น = เด้งหน้าต่างนี้
 // กด รับเงิน ได้เลยในหน้าต่าง / ยอดไม่ตรง → ไปหน้า งานของฉัน / ภายหลัง = ปิดไว้ (ใบยังรอรับอยู่)
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -58,7 +58,8 @@ const writeSeen = (ids: number[]) => {
 export default function CashHandoverAlert() {
   const { data: session, status } = useSession();
   const token = (session as any)?.user?.accessToken as string | undefined;
-  const isAdmin = String((session as any)?.user?.role ?? "").toLowerCase() === "adm";
+  // ✅ คนรับเงินได้ = adm + ผู้ตรวจสอบ
+  const isAdmin = ["adm", "mon"].includes(String((session as any)?.user?.role ?? "").toLowerCase());
   const me = String((session as any)?.user?.username ?? "");
 
   const [pending, setPending] = useState<Handover[]>([]);

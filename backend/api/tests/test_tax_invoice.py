@@ -80,3 +80,22 @@ class TaxInvoiceTests(BaseTestCase):
         self.assertEqual(self.issue(buyer_tax_id="123").status_code, 400)
         self.assertEqual(self.issue(issue_date="2999-01-01").status_code, 400)
         self.assertEqual(self.issue(buyer_name="").status_code, 400)
+
+
+class TaxInvoiceSaleOnlyTests(BaseTestCase):
+    """ใบกำกับภาษีออกได้เฉพาะงานขายรถ (เงินสด / ไฟแนนซ์) - งานซ่อม ต่อภาษี อื่นๆ ไม่ได้"""
+
+    def test_cash_and_finance_ok_service_not(self):
+        admin = make_user("boss", "adm")
+        c = client_for(admin)
+        for pm, ok in (("เงินสด", True), ("Cathay", True)):
+            o = make_order(payment_method=pm, sale_price=30000)
+            d = c.get("/tax-invoices/", {"order": o.id}).data
+            self.assertTrue(d["is_sale"] and d["can_issue"])
+            self.assertEqual(c.post("/tax-invoices/", {"order": o.id}, format="json").status_code, 201)
+        for t in ("ซ่อม", "ต่อภาษี+พรบ", "อื่นๆ"):
+            o = make_order(transaction_type=t, sale_price=1000)
+            d = c.get("/tax-invoices/", {"order": o.id}).data
+            self.assertFalse(d["is_sale"])
+            self.assertFalse(d["can_issue"])
+            self.assertEqual(c.post("/tax-invoices/", {"order": o.id}, format="json").status_code, 400)

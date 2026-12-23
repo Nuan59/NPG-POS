@@ -276,7 +276,7 @@ class ActivityLogMiddleware:
             path = request.path
             method = request.method
             user = _jwt_user(request)
-            username = ""
+            username = "" if user is not None else str(getattr(request, "_activity_username", "") or "")[:150]
             payload_text = summarize_body(body, request.META.get("CONTENT_TYPE", ""))
             if user is None and re.match(r"^/(login|auth/token)/?$", path):
                 try:
