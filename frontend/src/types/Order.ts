@@ -6,6 +6,7 @@ import { ICustomer } from "./Customer";
 import { OrderGift } from "./Gift";
 
 export interface IOrder {
+	transaction_type?: string; // ขาย / ซ่อม / ต่อภาษี+พรบ / อื่นๆ
   id?: number;
   sale_date?: string;
   seller?: number;

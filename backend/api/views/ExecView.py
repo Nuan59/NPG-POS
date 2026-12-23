@@ -1,11 +1,13 @@
 """
-ลิงก์ผู้บริหาร - ดูการเงินอย่างเดียว ไม่ต้องล็อกอิน (ลิงก์เดียว ใช้ได้ตลอด ข้อมูลสดจาก POS)
+ลิงก์ผู้ตรวจสอบ - 1 บัญชีผู้ตรวจสอบ (mon) = 1 ลิงก์ เปิดบนมือถือไม่ต้องล็อกอิน ข้อมูลสดจาก POS
 
-  GET  /exec-link/              (adm) ลิงก์ปัจจุบัน (ยังไม่มี = สร้างให้)
-  POST /exec-link/reset/        (adm) เปลี่ยนลิงก์ใหม่ ลิงก์เดิมใช้ไม่ได้ทันที
+  GET  /exec-link/?user=<username>     (adm) ลิงก์ของผู้ตรวจสอบคนนั้น (ยังไม่มี = สร้างให้)
+  POST /exec-link/reset/ {user}        (adm) เปลี่ยนลิงก์ใหม่ ลิงก์เดิมใช้ไม่ได้ทันที
   GET  /exec-view/<token>/?date=YYYY-MM-DD   (สาธารณะ - ต้องมี token ถูก) สรุปการเงินของวันนั้น
+  POST /exec-view/<token>/receive/     กดรับเงิน (ในนามผู้ตรวจสอบเจ้าของลิงก์)
+บัญชีถูกปิด / เปลี่ยนตำแหน่งจากผู้ตรวจสอบ = ลิงก์ใช้ไม่ได้ทันที
 
-🔒 ดูได้อย่างเดียว / ไม่มีต้นทุน กำไร / ไม่มีเบอร์โทร ที่อยู่ เลขบัตรลูกค้า
+🔒 ดูได้ + รับเงินได้อย่างเดียว / ไม่มีต้นทุน กำไร / ไม่มีเบอร์โทร ที่อยู่ เลขบัตรลูกค้า
 """
 import hmac
 import secrets
@@ -37,15 +39,15 @@ except ImportError:
 BKK = ZoneInfo("Asia/Bangkok")
 
 
-# ---------------------------------------------------------------- token
+# ---------------------------------------------------------------- token (1 บัญชีผู้ตรวจสอบ = 1 ลิงก์)
 
 def _ensure_table():
     with connection.cursor() as c:
         c.execute(
             """
-            CREATE TABLE IF NOT EXISTS exec_link (
-                id INTEGER PRIMARY KEY,
-                token VARCHAR(64) NOT NULL,
+            CREATE TABLE IF NOT EXISTS exec_user_link (
+                username VARCHAR(150) PRIMARY KEY,
+                token VARCHAR(64) NOT NULL UNIQUE,
                 created_at TIMESTAMP NULL,
                 created_by VARCHAR(255) NOT NULL DEFAULT ''
             )
@@ -53,52 +55,83 @@ def _ensure_table():
         )
 
 
-def _get_token():
+def _auditor(username):
+    """บัญชีผู้ตรวจสอบที่ยังใช้งานอยู่ (ไม่ใช่ = None)"""
+    u = User.objects.filter(username=username, is_active=True).first() if username else None
+    return u if u and str(u.role or "").lower() == "mon" else None
+
+
+def _get_link(username):
     _ensure_table()
     with connection.cursor() as c:
-        c.execute("SELECT token, created_at, created_by FROM exec_link WHERE id = 1")
+        c.execute("SELECT token, created_at, created_by FROM exec_user_link WHERE username = %s", [username])
         return c.fetchone()
 
 
-def _set_token(by):
+def _set_link(username, by):
     _ensure_table()
     token = secrets.token_urlsafe(24)
     now = timezone.now()
     with connection.cursor() as c:
-        c.execute("DELETE FROM exec_link WHERE id = 1")
-        c.execute("INSERT INTO exec_link (id, token, created_at, created_by) VALUES (1, %s, %s, %s)", [token, now, by])
+        c.execute("DELETE FROM exec_user_link WHERE username = %s", [username])
+        c.execute("INSERT INTO exec_user_link (username, token, created_at, created_by) VALUES (%s, %s, %s, %s)",
+                  [username, token, now, by])
     return token, now, by
+
+
+def user_for_token(token):
+    """token ในลิงก์ → บัญชีผู้ตรวจสอบเจ้าของลิงก์ (ลิงก์ผิด / ถูกเปลี่ยน / บัญชีถูกปิดหรือเปลี่ยนตำแหน่ง = None)"""
+    if not token:
+        return None
+    _ensure_table()
+    with connection.cursor() as c:
+        c.execute("SELECT username, token FROM exec_user_link WHERE token = %s", [str(token)[:64]])
+        row = c.fetchone()
+    if not row or not hmac.compare_digest(str(row[1]), str(token)):
+        return None
+    return _auditor(row[0])
 
 
 def _is_adm(request):
     return str(getattr(request.user, "role", "") or "").lower() == "adm"
 
 
-def _link_json(row):
+def _link_json(username, row):
     token, created_at, created_by = row
-    return {"token": token, "created_at": created_at, "created_by": created_by}
+    return {"username": username, "token": token, "created_at": created_at, "created_by": created_by}
+
+
+def _pick_auditor(request, raw):
+    if not _is_adm(request):
+        return None, Response({"error": "เฉพาะ adm เท่านั้น"}, status=status.HTTP_403_FORBIDDEN)
+    u = _auditor((raw or "").strip() if isinstance(raw, str) else "")
+    if not u:
+        return None, Response({"error": "ลิงก์มีได้เฉพาะบัญชีผู้ตรวจสอบที่ยังใช้งานอยู่"}, status=status.HTTP_400_BAD_REQUEST)
+    return u, None
 
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def exec_link(request):
-    if not _is_adm(request):
-        return Response({"error": "เฉพาะ adm เท่านั้น"}, status=status.HTTP_403_FORBIDDEN)
-    row = _get_token() or _set_token(request.user.username)
-    return Response(_link_json(row))
+    """GET /exec-link/?user=<username ผู้ตรวจสอบ>  (adm) ลิงก์ของบัญชีนั้น (ยังไม่มี = สร้างให้)"""
+    u, err = _pick_auditor(request, request.query_params.get("user"))
+    if err:
+        return err
+    row = _get_link(u.username) or _set_link(u.username, request.user.username)
+    return Response(_link_json(u.username, row))
 
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def exec_link_reset(request):
-    if not _is_adm(request):
-        return Response({"error": "เฉพาะ adm เท่านั้น"}, status=status.HTTP_403_FORBIDDEN)
-    row = _set_token(request.user.username)
-    activity.note(request, "เปลี่ยนลิงก์ผู้บริหารใหม่ (ลิงก์เดิมใช้ไม่ได้แล้ว)")
-    return Response(_link_json(row))
+    """POST /exec-link/reset/ {user}  (adm) เปลี่ยนลิงก์ใหม่ ลิงก์เดิมใช้ไม่ได้ทันที"""
+    u, err = _pick_auditor(request, request.data.get("user"))
+    if err:
+        return err
+    row = _set_link(u.username, request.user.username)
+    activity.note(request, f"เปลี่ยนลิงก์ผู้ตรวจสอบของ {u.name or u.username} ใหม่ (ลิงก์เดิมใช้ไม่ได้แล้ว)")
+    return Response(_link_json(u.username, row))
 
-
-# ---------------------------------------------------------------- summary
 
 def _f(v):
     return float(v or 0)
@@ -146,6 +179,7 @@ STATUS_LABEL = {"pending": "รอ adm รับ", "received": "รับแล�
 
 def _handover_row(h, names):
     return {
+        "id": h.id,
         "number": f"HO-{h.id:06d}",
         "sender": h.created_by_name or names.get(h.created_by_username, h.created_by_username),
         "send_to": getattr(h, "send_to_name", "") or "",
@@ -315,12 +349,16 @@ def build_summary(d):
     }
 
 
+def _viewer_json(u):
+    return {"username": u.username, "name": u.name or u.username}
+
+
 @api_view(["GET"])
 @authentication_classes([])
 @permission_classes([AllowAny])
 def exec_view(request, token):
-    row = _get_token()
-    if not row or not token or not hmac.compare_digest(str(row[0]), str(token)):
+    u = user_for_token(token)
+    if not u:
         return Response({"error": "ลิงก์ไม่ถูกต้อง หรือถูกเปลี่ยนแล้ว"}, status=status.HTTP_404_NOT_FOUND)
     raw = request.query_params.get("date")
     d = thaitime.today()
@@ -329,4 +367,30 @@ def exec_view(request, token):
             d = datetime.strptime(raw, "%Y-%m-%d").date()
         except ValueError:
             return Response({"error": "วันที่ไม่ถูกต้อง"}, status=status.HTTP_400_BAD_REQUEST)
-    return Response(build_summary(d))
+    data = build_summary(d)
+    data["viewer"] = _viewer_json(u)
+    return Response(data)
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def exec_receive(request, token):
+    """POST /exec-view/<token>/receive/ {id, received_amount?, note?}  ผู้ตรวจสอบกดรับเงินจากลิงก์ (ในนามบัญชีของลิงก์)"""
+    from api.views.CashHandoverViewSet import receive_handover
+
+    u = user_for_token(token)
+    if not u:
+        return Response({"error": "ลิงก์ไม่ถูกต้อง หรือถูกเปลี่ยนแล้ว"}, status=status.HTTP_404_NOT_FOUND)
+    try:
+        pk = int(request.data.get("id"))
+    except (TypeError, ValueError):
+        return Response({"error": "ไม่พบใบส่งเงิน"}, status=status.HTTP_400_BAD_REQUEST)
+    raw = getattr(request, "_request", request)
+    raw._activity_username = u.username  # บันทึกประวัติในชื่อผู้ตรวจสอบ (ลิงก์ไม่มีการล็อกอิน)
+    h, err = receive_handover(pk, u, request.data.get("received_amount"), request.data.get("note"))
+    if err:
+        return err
+    activity.note(request, f"{u.name or u.username} รับเงิน HO-{h.id:06d} ผ่านลิงก์ผู้ตรวจสอบ · "
+                           f"ส่ง {float(h.total):,.2f} → รับ {float(h.received_amount):,.2f}")
+    return Response({"ok": True, "id": h.id, "status": h.status})

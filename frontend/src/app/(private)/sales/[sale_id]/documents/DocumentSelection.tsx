@@ -240,7 +240,8 @@ export default function DocumentSelection({ order }: DocumentSelectionProps) {
           </div>
         </div>
 
-        {/* ✅ ใบกำกับภาษี (เลขรันต่อเนื่อง INV-xxxxxx) */}
+        {/* ✅ ใบกำกับภาษี (เลขรันต่อเนื่อง INV-xxxxxx) - เฉพาะงานขายรถ */}
+        {((order as any).transaction_type || "ขาย") === "ขาย" && (
         <div className="max-w-xl mx-auto mb-6 text-center">
           <button
             onClick={() => router.push(`/sales/${order.id}/tax-invoice`)}
@@ -249,6 +250,7 @@ export default function DocumentSelection({ order }: DocumentSelectionProps) {
             <FileText className="w-5 h-5" /> ใบกำกับภาษี
           </button>
         </div>
+        )}
 
         {/* ✅ เช็คลิสต์หลังขาย - ติ๊กให้ครบก่อนกดจบรายการ (ไม่ครบก็จบได้ แต่ข้อที่ขาดจะขึ้นในหมายเหตุ) */}
         <div className="max-w-xl mx-auto mb-8">

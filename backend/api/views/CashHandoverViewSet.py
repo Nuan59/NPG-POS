@@ -38,7 +38,7 @@ from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from django.db import transaction, IntegrityError
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.utils import timezone
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
@@ -95,11 +95,20 @@ def _admin_usernames():
         return set()
 
 
+RECEIVER_ROLES = ('adm', 'mon')
+
+
+def _can_receive(user):
+    """รับเงินได้: adm + ผู้ตรวจสอบ (mon)"""
+    return str(getattr(user, 'role', '') or '').lower() in RECEIVER_ROLES
+
+
 def _receivers():
-    """adm ที่รับเงินได้ (เรียงตามชื่อ) → [{username, name}]"""
+    """คนที่รับเงินได้ (adm + ผู้ตรวจสอบ เรียงตามชื่อ) → [{username, name, role}]"""
     out = []
-    for u in User.objects.filter(role__iexact='adm', is_active=True).order_by('name', 'username'):
-        out.append({'username': u.username, 'name': _display_name(u)})
+    qs = User.objects.filter(Q(role__iexact='adm') | Q(role__iexact='mon'), is_active=True).order_by('name', 'username')
+    for u in qs:
+        out.append({'username': u.username, 'name': _display_name(u), 'role': str(u.role or '').lower()})
     return out
 
 
@@ -118,7 +127,7 @@ def _pick_receiver(raw):
         return None, Response({'error': 'กรุณาเลือกว่าส่งเงินให้ใคร'}, status=status.HTTP_400_BAD_REQUEST)
     hit = next((a for a in admins if a['username'] == raw), None)
     if not hit:
-        return None, Response({'error': 'ผู้รับต้องเป็น adm เท่านั้น'}, status=status.HTTP_400_BAD_REQUEST)
+        return None, Response({'error': 'ผู้รับต้องเป็น adm หรือผู้ตรวจสอบเท่านั้น'}, status=status.HTTP_400_BAD_REQUEST)
     return (hit['username'], hit['name']), None
 
 
@@ -615,6 +624,49 @@ def _resync_income(source, obj):
 
 # ---------------------------------------------------------------- viewset
 
+def _mark_received(h, received, user, note=''):
+    """
+    ตั้งใบเป็นรับแล้ว (เรียกภายใน transaction) + หักลิ้นชัก ณ วันที่รับ
+    - รับครบ → แถว "ส่งเงิน" รายรายการ (adm แก้ยอด / ลบทีละรายการได้ในหน้า รายรับ-รายจ่าย)
+    - ยอดไม่ตรง → แถวเดียวตามยอดที่รับจริง
+    """
+    receiver = _display_name(user)
+    h.cashflow_entry_id = None
+    if received == h.total:
+        _post_item_rows(h, receiver)
+    else:
+        _sync_cashflow(h, received, receiver)
+    h.received_amount = received
+    h.received_by = receiver
+    h.received_at = timezone.now()
+    h.received_note = (note or '').strip() if isinstance(note, str) else ''
+    h.status = 'received' if received == h.total else 'mismatch'
+    h.save()
+
+
+def receive_handover(pk, user, raw_amount=None, note=''):
+    """กดรับเงิน (ใช้ทั้งใน POS และลิงก์ผู้ตรวจสอบ) → (ใบ, None) หรือ (None, Response error)"""
+    if not _can_receive(user):
+        return None, Response({'error': 'เฉพาะ adm หรือผู้ตรวจสอบเท่านั้นที่กดรับเงินได้'}, status=status.HTTP_403_FORBIDDEN)
+    with transaction.atomic():
+        h = CashHandover.objects.select_for_update().filter(pk=pk).first()
+        if not h:
+            return None, Response({'error': 'ไม่พบใบส่งเงิน'}, status=status.HTTP_404_NOT_FOUND)
+        if h.status != 'pending':
+            return None, Response({'error': 'ใบส่งเงินนี้รับไปแล้ว'}, status=status.HTTP_400_BAD_REQUEST)
+        if raw_amount in (None, ''):
+            received = h.total
+        else:
+            try:
+                received = Decimal(str(raw_amount))
+            except InvalidOperation:
+                return None, Response({'error': 'ยอดที่รับไม่ใช่ตัวเลข'}, status=status.HTTP_400_BAD_REQUEST)
+            if received < 0:
+                return None, Response({'error': 'ยอดที่รับต้องไม่ติดลบ'}, status=status.HTTP_400_BAD_REQUEST)
+        _mark_received(h, received, user, note)
+    return CashHandover.objects.prefetch_related('items').get(pk=h.pk), None
+
+
 class CashHandoverViewSet(viewsets.ViewSet):
     permission_classes = [IsAuthenticated]
 
@@ -825,51 +877,14 @@ class CashHandoverViewSet(viewsets.ViewSet):
 
     @action(detail=True, methods=['post'])
     def receive(self, request, pk=None):
-        # 🔒 ส่งเงินทุกครั้งต้องมีคนรับเป็น adm เท่านั้น
-        if not _is_admin(request):
-            return Response({'error': 'เฉพาะ adm เท่านั้นที่กดรับเงินได้'}, status=status.HTTP_403_FORBIDDEN)
-
-        with transaction.atomic():
-            h = CashHandover.objects.select_for_update().filter(pk=pk).first()
-            if not h:
-                return Response({'error': 'ไม่พบใบส่งเงิน'}, status=status.HTTP_404_NOT_FOUND)
-            if h.status != 'pending':
-                return Response({'error': 'ใบส่งเงินนี้รับไปแล้ว'}, status=status.HTTP_400_BAD_REQUEST)
-
-            raw = request.data.get('received_amount')
-            if raw in (None, ''):
-                received = h.total
-            else:
-                try:
-                    received = Decimal(str(raw))
-                except InvalidOperation:
-                    return Response({'error': 'ยอดที่รับไม่ใช่ตัวเลข'}, status=status.HTTP_400_BAD_REQUEST)
-                if received < 0:
-                    return Response({'error': 'ยอดที่รับต้องไม่ติดลบ'}, status=status.HTTP_400_BAD_REQUEST)
-
-            self._mark_received(h, received, request)
-
-        h = CashHandover.objects.prefetch_related('items').get(pk=h.pk)
+        # 🔒 ส่งเงินทุกครั้งต้องมีคนรับเป็น adm หรือผู้ตรวจสอบ
+        h, err = receive_handover(pk, request.user, request.data.get('received_amount'), request.data.get('note'))
+        if err:
+            return err
         return Response(_handover_json(h))
 
     def _mark_received(self, h, received, request):
-        """
-        ตั้งใบเป็นรับแล้ว (เรียกภายใน transaction) + หักลิ้นชัก ณ วันที่ adm รับ
-        - รับครบ → แถว "ส่งเงิน" รายรายการ (adm แก้ยอด / ลบทีละรายการได้ในหน้า รายรับ-รายจ่าย)
-        - ยอดไม่ตรง → แถวเดียวตามยอดที่รับจริง
-        """
-        receiver = _display_name(request.user)
-        h.cashflow_entry_id = None
-        if received == h.total:
-            _post_item_rows(h, receiver)
-        else:
-            _sync_cashflow(h, received, receiver)
-        h.received_amount = received
-        h.received_by = receiver
-        h.received_at = timezone.now()
-        h.received_note = (request.data.get('note') or '').strip()
-        h.status = 'received' if received == h.total else 'mismatch'
-        h.save()
+        _mark_received(h, received, request.user, request.data.get('note'))
 
     # ------------------------------------------------ adm: รายการที่ยังไม่ได้ส่ง
 

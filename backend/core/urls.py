@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.urls import path, include
 from django.http import JsonResponse
 from rest_framework import routers
-from api.views.ExecView import exec_link, exec_link_reset, exec_view
+from api.views.ExecView import exec_link, exec_link_reset, exec_view, exec_receive
 from api.views import (
     CustomerViewSet,
     UsersViewset,
@@ -914,6 +914,7 @@ urlpatterns = [
     path('exec-link/', exec_link),
     path('exec-link/reset/', exec_link_reset),
     path('exec-view/<str:token>/', exec_view),
+    path('exec-view/<str:token>/receive/', exec_receive),
     path("", include(router.urls)),
     path("storage/transfer/history/", StorageTransferList.as_view()),
 

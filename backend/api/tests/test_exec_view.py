@@ -1,10 +1,10 @@
-"""ลิงก์ผู้บริหาร: adm สร้าง/เปลี่ยนลิงก์ได้คนเดียว / ลิงก์ถูก = ดูได้ไม่ต้องล็อกอิน / ลิงก์ผิด/เก่า = ไม่เห็นอะไร"""
+"""ลิงก์ผู้ตรวจสอบ: 1 บัญชีผู้ตรวจสอบ = 1 ลิงก์ / adm สร้าง-เปลี่ยนได้คนเดียว / ลิงก์ถูก = ดู+รับเงินได้ไม่ต้องล็อกอิน / ลิงก์ผิด-เก่า = ไม่เห็นอะไร"""
 from datetime import timedelta
 
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from api.models.CashHandover import CashHandoverConfig
+from api.models.CashHandover import CashHandover, CashHandoverConfig
 
 from .helpers import BaseTestCase, client_for, make_npg_account, make_user
 
@@ -17,21 +17,60 @@ class ExecViewTests(BaseTestCase):
         self.staff = make_user("staff", "emp", name="น้องเอ")
         self.mon = make_user("checker", "mon")
 
-    def token(self):
-        r = client_for(self.admin).get("/exec-link/")
-        self.assertEqual(r.status_code, 200)
+    def token(self, user="checker"):
+        r = client_for(self.admin).get("/exec-link/", {"user": user})
+        self.assertEqual(r.status_code, 200, r.content)
         return r.data["token"]
 
     def test_only_adm_gets_link(self):
         for u in (self.staff, self.mon):
-            self.assertEqual(client_for(u).get("/exec-link/").status_code, 403)
-            self.assertIn(client_for(u).post("/exec-link/reset/").status_code, (403,))
+            self.assertEqual(client_for(u).get("/exec-link/", {"user": "checker"}).status_code, 403)
+            self.assertIn(client_for(u).post("/exec-link/reset/", {"user": "checker"}).status_code, (403,))
         self.assertEqual(APIClient().get("/exec-link/").status_code, 401)
+
+    def test_link_only_for_auditor_one_each(self):
+        for who in ("staff", "boss", "nobody", ""):
+            self.assertEqual(client_for(self.admin).get("/exec-link/", {"user": who}).status_code, 400)
+        make_user("checker2", "mon", name="ผู้ตรวจ 2")
+        t1, t2 = self.token(), self.token("checker2")
+        self.assertNotEqual(t1, t2)
+        self.assertEqual(APIClient().get(f"/exec-view/{t1}/").data["viewer"]["username"], "checker")
+        self.assertEqual(APIClient().get(f"/exec-view/{t2}/").data["viewer"]["name"], "ผู้ตรวจ 2")
+
+    def test_link_dies_when_account_off_or_role_changes(self):
+        t = self.token()
+        self.mon.is_active = False
+        self.mon.save()
+        self.assertEqual(APIClient().get(f"/exec-view/{t}/").status_code, 404)
+        self.mon.is_active = True
+        self.mon.role = "emp"
+        self.mon.save()
+        self.assertEqual(APIClient().get(f"/exec-view/{t}/").status_code, 404)
+
+    def test_receive_from_link(self):
+        t = self.token()
+        acc = make_npg_account(installment_amount=3000)
+        p = client_for(self.staff).post(f"/npg/accounts/{acc.id}/record_payment/",
+                                        {"amount_paid": 3000, "payment_method": "เงินสด", "late_fee": 0}, format="json")
+        h = client_for(self.staff).post("/cash-handover/send-now/",
+                                        {"items": [{"source": "npg_payment", "source_id": p.data["payment_id"]}],
+                                         "send_to": "checker"}, format="json")
+        self.assertEqual(h.status_code, 201, h.content)
+        hid = h.data["id"]
+        anon = APIClient()
+        self.assertEqual(anon.post("/exec-view/wrong/receive/", {"id": hid}, format="json").status_code, 404)
+        pend = anon.get(f"/exec-view/{t}/").data["handovers_pending"]
+        self.assertEqual(pend[0]["id"], hid)
+        r = anon.post(f"/exec-view/{t}/receive/", {"id": hid, "received_amount": 2500, "note": "ขาด 500"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        obj = CashHandover.objects.get(pk=hid)
+        self.assertEqual((obj.status, obj.received_by, float(obj.received_amount)), ("mismatch", "checker", 2500))
+        self.assertEqual(anon.post(f"/exec-view/{t}/receive/", {"id": hid}, format="json").status_code, 400)
 
     def test_link_is_stable_until_reset(self):
         t1 = self.token()
         self.assertEqual(self.token(), t1)
-        r = client_for(self.admin).post("/exec-link/reset/")
+        r = client_for(self.admin).post("/exec-link/reset/", {"user": "checker"}, format="json")
         t2 = r.data["token"]
         self.assertNotEqual(t1, t2)
         anon = APIClient()
@@ -56,8 +95,8 @@ class ExecViewTests(BaseTestCase):
         self.assertEqual(d["cash"]["income"], 3000)
 
         h = client_for(self.staff).post("/cash-handover/send-now/",
-                                        {"items": [{"source": "npg_payment", "source_id": p.data["payment_id"]}]},
-                                        format="json").data
+                                        {"items": [{"source": "npg_payment", "source_id": p.data["payment_id"]}],
+                                         "send_to": "boss"}, format="json").data
         d = anon.get(f"/exec-view/{t}/").data
         self.assertEqual(len(d["handovers_pending"]), 1)
         self.assertEqual(d["unsent"]["total"], 0)

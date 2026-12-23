@@ -63,6 +63,7 @@ export default function TaxInvoicePage() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [canIssue, setCanIssue] = useState(false);
   const [canCancel, setCanCancel] = useState(false);
+  const [isSale, setIsSale] = useState(true);
   const [form, setForm] = useState<Defaults | null>(null);
   const [amountInput, setAmountInput] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -94,6 +95,7 @@ export default function TaxInvoicePage() {
       const d = await call(`/tax-invoices/?order=${sale_id}`);
       setInvoices(d.invoices || []);
       setCanIssue(!!d.can_issue);
+      setIsSale(d.is_sale !== false);
       setCanCancel(!!d.can_cancel);
       const { customer_buyer, finance_company, ...defaults } = d.defaults || {};
       setForm({ receiver_name: "", ...defaults });
@@ -246,6 +248,10 @@ export default function TaxInvoicePage() {
             </div>
           </div>
           <p className="text-xs text-slate-500">{active.item_description}</p>
+        </section>
+      ) : !isSale ? (
+        <section className="rounded-xl border border-slate-200 bg-white p-6 text-center text-slate-500">
+          ใบกำกับภาษีออกได้เฉพาะ <b>งานขายรถ</b> (เงินสด หรือ ไฟแนนซ์) · งานซ่อม ต่อภาษี และอื่นๆ ไม่มีใบกำกับภาษี
         </section>
       ) : !canIssue ? (
         <section className="rounded-xl border border-slate-200 bg-white p-6 text-center text-slate-500">

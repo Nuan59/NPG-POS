@@ -9,6 +9,7 @@ const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 export interface Receiver {
   username: string;
   name: string;
+  role?: string; // adm / mon (ผู้ตรวจสอบ)
 }
 
 export function useReceivers(token?: string, enabled = true) {
@@ -55,6 +56,7 @@ export default function SendToPicker({
               }`}
             >
               {r.name}
+              {r.role === "mon" && <span className="ml-1 text-xs opacity-75">(ผู้ตรวจสอบ)</span>}
             </button>
           );
         })}

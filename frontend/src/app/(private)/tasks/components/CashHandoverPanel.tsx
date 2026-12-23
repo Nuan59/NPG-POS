@@ -468,7 +468,7 @@ export default function CashHandoverPanel() {
                           ยกเลิก
                         </Button>
                         )}
-                        {isAdmin ? (
+                        {isReviewer ? (
                           <>
                             <Button
                               variant="outline"
@@ -487,7 +487,7 @@ export default function CashHandoverPanel() {
                             </Button>
                           </>
                         ) : (
-                          <span className="text-xs text-amber-700">รอ adm รับ</span>
+                          <span className="text-xs text-amber-700">รอรับเงิน</span>
                         )}
                       </div>
                     </div>

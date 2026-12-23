@@ -1,4 +1,4 @@
-"""ส่งเงิน: ทุกครั้งต้องมีคนรับ = adm / ผู้ตรวจสอบ-พนักงาน รับไม่ได้ / พนักงานพิมพ์ส่งเงินเองไม่ได้"""
+"""ส่งเงิน: ทุกครั้งต้องมีคนรับ = adm หรือผู้ตรวจสอบ / พนักงานรับไม่ได้ / พนักงานพิมพ์ส่งเงินเองไม่ได้"""
 from datetime import timedelta
 from decimal import Decimal
 
@@ -28,7 +28,7 @@ class HandoverNeedsAdmTests(BaseTestCase):
 
     def send(self, **item):
         r = client_for(self.staff).post("/cash-handover/send-now/",
-                                        {"items": [{"source": "npg_payment", "source_id": self.pid, **item}]}, format="json")
+                                        {"items": [{"source": "npg_payment", "source_id": self.pid, **item}], "send_to": "boss"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         return r.data
 
@@ -38,12 +38,16 @@ class HandoverNeedsAdmTests(BaseTestCase):
         self.assertFalse(h["received_by"])
         self.assertEqual(drawer_sent(), 0)  # ยังไม่หักลิ้นชัก
 
-    def test_staff_and_monitor_cannot_receive(self):
+    def test_staff_cannot_receive_monitor_can(self):
         h = self.send()
-        for u in (self.staff, self.mon):
-            r = client_for(u).post(f"/cash-handover/{h['id']}/receive/", {}, format="json")
-            self.assertEqual(r.status_code, 403)
+        r = client_for(self.staff).post(f"/cash-handover/{h['id']}/receive/", {}, format="json")
+        self.assertEqual(r.status_code, 403)
         self.assertEqual(CashHandover.objects.get(pk=h["id"]).status, "pending")
+        r = client_for(self.mon).post(f"/cash-handover/{h['id']}/receive/", {}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        obj = CashHandover.objects.get(pk=h["id"])
+        self.assertEqual((obj.status, obj.received_by), ("received", "checker"))
+        self.assertEqual(drawer_sent(), Decimal("3000"))
 
     def test_adm_receive_deducts_drawer_and_records_receiver(self):
         h = self.send(amount=2000)  # ส่งไม่เต็ม

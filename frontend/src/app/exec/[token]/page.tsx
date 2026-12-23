@@ -1,7 +1,8 @@
 "use client";
-// ✅ หน้าผู้บริหาร - เปิดจากลิงก์ ไม่ต้องล็อกอิน ดูการเงินอย่างเดียว (ข้อมูลสดจาก POS อัปเดตเองทุก 1 นาที)
+// ✅ หน้าผู้ตรวจสอบ - ลิงก์ส่วนตัว (1 บัญชี 1 ลิงก์) ไม่ต้องล็อกอิน ดูการเงิน + กดรับเงินในชื่อเจ้าของลิงก์
+// ข้อมูลสดจาก POS อัปเดตเองทุก 1 นาที
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, RefreshCw, X } from "lucide-react";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 const REFRESH_MS = 60_000;
@@ -59,11 +60,117 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
 	);
 }
 
+// ✅ กล่องรับเงิน (โผล่จากด้านล่าง) - ปุ่มใหญ่ "ได้รับครบ" / ยอดไม่ตรง ใส่ยอดที่ได้จริง
+function ReceiveSheet({ h, token, onClose, onDone }: { h: Any; token: string; onClose: () => void; onDone: (msg: string) => void }) {
+	const [mismatch, setMismatch] = useState(false);
+	const [amount, setAmount] = useState(String(h.total));
+	const [note, setNote] = useState("");
+	const [busy, setBusy] = useState(false);
+	const [err, setErr] = useState("");
+
+	const send = async (full: boolean) => {
+		if (busy) return;
+		const amt = Number(amount);
+		if (!full && (amount.trim() === "" || isNaN(amt) || amt < 0)) {
+			setErr("ใส่ยอดที่ได้รับจริงเป็นตัวเลข");
+			return;
+		}
+		setBusy(true);
+		setErr("");
+		try {
+			const res = await fetch(`${API}/exec-view/${encodeURIComponent(token)}/receive/`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(full ? { id: h.id } : { id: h.id, received_amount: amt, note }),
+			});
+			const body = await res.json().catch(() => ({}));
+			if (!res.ok) throw new Error(body.error || "รับเงินไม่สำเร็จ");
+			onDone(full ? `รับเงินจาก ${h.sender} ${money(h.total)} บาทแล้ว` : `บันทึกยอดที่รับ ${money(amt)} บาทแล้ว`);
+		} catch (e: any) {
+			setErr(e.message);
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	return (
+		<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+			<div
+				className="w-full max-w-md rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-3xl"
+				onClick={(e) => e.stopPropagation()}
+			>
+				<div className="flex items-start justify-between gap-3">
+					<div>
+						<div className="text-sm text-slate-500">รับเงินจาก</div>
+						<div className="text-xl font-semibold">{h.sender}</div>
+						<div className="text-sm text-slate-500">
+							{h.items} รายการ · ส่งเมื่อ {thDateTime(h.created_at)}
+							{h.send_to && ` · ส่งให้ ${h.send_to}`}
+						</div>
+					</div>
+					<button onClick={onClose} className="rounded-full bg-slate-100 p-2" aria-label="ปิด">
+						<X size={18} />
+					</button>
+				</div>
+				<div className="my-4 text-center text-4xl font-bold tabular-nums">{money(h.total)} <span className="text-xl">บาท</span></div>
+				{!mismatch ? (
+					<>
+						<button
+							onClick={() => send(true)}
+							disabled={busy}
+							className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-4 text-lg font-semibold text-white disabled:opacity-60"
+						>
+							<CheckCircle2 size={22} /> {busy ? "กำลังบันทึก..." : "ได้รับครบ"}
+						</button>
+						<button onClick={() => setMismatch(true)} className="mt-3 w-full rounded-2xl border border-amber-300 py-3 text-base font-semibold text-amber-800">
+							ยอดไม่ตรง
+						</button>
+					</>
+				) : (
+					<div className="space-y-3">
+						<label className="block text-sm font-semibold text-slate-700">
+							ได้รับจริงกี่บาท
+							<input
+								inputMode="decimal"
+								value={amount}
+								onChange={(e) => setAmount(e.target.value)}
+								className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 text-xl tabular-nums"
+							/>
+						</label>
+						<label className="block text-sm font-semibold text-slate-700">
+							หมายเหตุ
+							<input
+								value={note}
+								onChange={(e) => setNote(e.target.value)}
+								placeholder="เช่น ขาด 500 จะนำมาส่งพรุ่งนี้"
+								className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 text-base"
+							/>
+						</label>
+						<button
+							onClick={() => send(false)}
+							disabled={busy}
+							className="w-full rounded-2xl bg-amber-500 py-4 text-lg font-semibold text-white disabled:opacity-60"
+						>
+							{busy ? "กำลังบันทึก..." : "ยืนยันยอดที่รับ"}
+						</button>
+						<button onClick={() => setMismatch(false)} className="w-full py-2 text-sm text-slate-500">
+							กลับ
+						</button>
+					</div>
+				)}
+				{err && <p className="mt-3 rounded-lg bg-rose-50 p-2 text-sm text-rose-700">{err}</p>}
+			</div>
+		</div>
+	);
+}
+
 export default function ExecPage({ params }: { params: { token: string } }) {
 	const [date, setDate] = useState<string | null>(null);
 	const [data, setData] = useState<Any>(null);
 	const [error, setError] = useState("");
 	const [loading, setLoading] = useState(false);
+	const [recv, setRecv] = useState<Any>(null);
+	const [flash, setFlash] = useState("");
 
 	const load = useCallback(async () => {
 		setLoading(true);
@@ -96,7 +203,7 @@ export default function ExecPage({ params }: { params: { token: string } }) {
 			<main className="grid min-h-screen place-items-center bg-slate-100 p-6 text-center text-slate-800">
 				<div>
 					<p className="text-xl font-semibold">{error}</p>
-					<p className="mt-2 text-slate-500">ขอลิงก์ใหม่จากเจ้าของร้าน</p>
+					<p className="mt-2 text-slate-500">ขอลิงก์ใหม่จากเจ้าของร้าน (ลิงก์ถูกเปลี่ยน หรือบัญชีถูกปิด)</p>
 				</div>
 			</main>
 		);
@@ -114,7 +221,9 @@ export default function ExecPage({ params }: { params: { token: string } }) {
 			<header className="sticky top-0 z-10 bg-slate-900 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white shadow">
 				<div className="mx-auto max-w-3xl">
 					<div className="flex items-center justify-between">
-						<div className="text-sm opacity-80">สรุปการเงินร้าน (ดูอย่างเดียว)</div>
+						<div className="text-sm opacity-80">
+							สรุปการเงินร้าน{d.viewer?.name ? ` · ${d.viewer.name} (ผู้ตรวจสอบ)` : ""}
+						</div>
 						<button onClick={load} className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-xs" aria-label="โหลดใหม่">
 							<RefreshCw size={13} className={loading ? "animate-spin" : ""} /> {thTime(d.generated_at)}
 						</button>
@@ -152,6 +261,40 @@ export default function ExecPage({ params }: { params: { token: string } }) {
 			</header>
 
 			<div className="mx-auto mt-4 grid max-w-3xl gap-4 px-4">
+				{flash && (
+					<div className="flex items-center gap-2 rounded-2xl bg-emerald-600 p-3 text-[15px] font-semibold text-white">
+						<CheckCircle2 size={20} /> {flash}
+					</div>
+				)}
+
+				{/* ✅ เงินรอรับ - อยู่บนสุด กดรับได้เลย */}
+				{d.handovers_pending.length > 0 && (
+					<section className="rounded-2xl bg-amber-50 p-4 ring-2 ring-amber-300">
+						<h2 className="mb-2 text-lg font-semibold text-amber-900">เงินรอรับ {d.handovers_pending.length} รายการ</h2>
+						<ul className="divide-y divide-amber-200">
+							{d.handovers_pending.map((h: Any) => (
+								<li key={h.number} className="flex items-center gap-3 py-2.5">
+									<div className="min-w-0 flex-1">
+										<div className="font-semibold">
+											{h.sender}
+											{h.send_to && <span className="font-normal text-slate-600"> → {h.send_to}</span>}
+										</div>
+										<div className="text-sm text-slate-500">
+											{money(h.total)} บาท · {h.items} รายการ · {thDateTime(h.created_at)}
+										</div>
+									</div>
+									<button
+										onClick={() => setRecv(h)}
+										className="shrink-0 rounded-xl bg-emerald-600 px-4 py-2.5 text-base font-semibold text-white"
+									>
+										รับเงิน
+									</button>
+								</li>
+							))}
+						</ul>
+					</section>
+				)}
+
 				{/* ตัวเลขหลัก */}
 				<div className="grid grid-cols-2 gap-3">
 					<Stat label="ขายรถ" value={`${d.sales.count} คัน`} sub={`${money(d.sales.amount)} บาท`} tone="bg-orange-500 text-white" />
@@ -207,7 +350,7 @@ export default function ExecPage({ params }: { params: { token: string } }) {
 					<Line label="ยอดยกมา" value={money(cash.opening)} />
 					<Line label="+ รับเงินสด" value={money(cash.income)} tone="text-emerald-700" />
 					{cash.cash_in > 0 && <Line label="+ เปิดบิล" value={money(cash.cash_in)} tone="text-emerald-700" />}
-					<Line label="− ส่งเงินให้ adm" value={money(cash.sent)} tone="text-rose-700" />
+					<Line label="− ส่งเงิน (รับแล้ว)" value={money(cash.sent)} tone="text-rose-700" />
 					<Line label="− รายจ่าย" value={money(cash.expense)} tone="text-rose-700" />
 					{cash.change > 0 && <Line label="− ทอนเงิน" value={money(cash.change)} tone="text-rose-700" />}
 					{cash.deposit_return > 0 && <Line label="− คืนมัดจำ" value={money(cash.deposit_return)} tone="text-rose-700" />}
@@ -223,21 +366,6 @@ export default function ExecPage({ params }: { params: { token: string } }) {
 
 				{/* ส่งเงิน */}
 				<Card title="ส่งเงิน (ใครส่ง · ใครรับ)">
-					{d.handovers_pending.length > 0 && (
-						<div className="mb-3 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
-							<div className="mb-1 text-sm font-semibold text-amber-800">รอ adm รับเงิน {d.handovers_pending.length} รายการ</div>
-							{d.handovers_pending.map((h: Any) => (
-								<div key={h.number} className="flex justify-between gap-3 py-1 text-[15px]">
-									<span>
-										{h.sender}
-										{h.send_to && <span className="text-sm text-slate-600"> → {h.send_to}</span>}{" "}
-										<span className="text-xs text-slate-500">ส่งเมื่อ {thDateTime(h.created_at)}</span>
-									</span>
-									<span className="font-semibold tabular-nums">{money(h.total)}</span>
-								</div>
-							))}
-						</div>
-					)}
 					{d.handovers.filter((h: Any) => h.status !== "pending").length === 0 ? (
 						<Empty text="ไม่มีการรับเงินในวันนี้" />
 					) : (
@@ -382,6 +510,19 @@ export default function ExecPage({ params }: { params: { token: string } }) {
 
 				<p className="text-center text-xs text-slate-400">ข้อมูลอัปเดตเองทุก 1 นาที · หน้านี้ดูได้อย่างเดียว</p>
 			</div>
+			{recv && (
+				<ReceiveSheet
+					h={recv}
+					token={params.token}
+					onClose={() => setRecv(null)}
+					onDone={(msg) => {
+						setRecv(null);
+						setFlash(msg);
+						setTimeout(() => setFlash(""), 6000);
+						load();
+					}}
+				/>
+			)}
 		</main>
 	);
 }
