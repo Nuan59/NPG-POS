@@ -34,6 +34,14 @@ interface Defaults {
   issue_date: string;
 }
 
+type Buyer = Pick<Defaults, "buyer_name" | "buyer_address" | "buyer_tax_id" | "buyer_branch" | "buyer_phone">;
+interface FinanceInfo {
+  id: number;
+  name: string;
+  tax_ready: boolean;
+  buyer: Buyer;
+}
+
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 const money = (n: number) => n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const thaiDate = (iso?: string | null) =>
@@ -61,6 +69,10 @@ export default function TaxInvoicePage() {
   const [busy, setBusy] = useState(false);
   const [cancelFor, setCancelFor] = useState<Invoice | null>(null);
   const [cancelReason, setCancelReason] = useState("");
+  // ✅ ขายไฟแนนซ์ → ตั้งต้นออกในนามไฟแนนซ์ สลับเป็นในนามลูกค้าได้
+  const [finance, setFinance] = useState<FinanceInfo | null>(null);
+  const [customerBuyer, setCustomerBuyer] = useState<Buyer | null>(null);
+  const [buyerMode, setBuyerMode] = useState<"finance" | "customer">("customer");
 
   const call = useCallback(
     async (path: string, init?: RequestInit) => {
@@ -83,7 +95,11 @@ export default function TaxInvoicePage() {
       setInvoices(d.invoices || []);
       setCanIssue(!!d.can_issue);
       setCanCancel(!!d.can_cancel);
-      setForm({ receiver_name: "", ...d.defaults });
+      const { customer_buyer, finance_company, ...defaults } = d.defaults || {};
+      setForm({ receiver_name: "", ...defaults });
+      setFinance(finance_company || null);
+      setCustomerBuyer(customer_buyer || null);
+      setBuyerMode(finance_company ? "finance" : "customer");
       setAmountInput(String(d.defaults?.amount ?? ""));
     } catch (e: any) {
       toast.error(e.message);
@@ -245,6 +261,33 @@ export default function TaxInvoicePage() {
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="space-y-3">
                 <h3 className="font-semibold">ผู้ซื้อ</h3>
+                {finance && customerBuyer && (
+                  <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-3 space-y-2">
+                    <p className="text-sm">ขายผ่านไฟแนนซ์ <b>{finance.name}</b> · ออกใบในนาม</p>
+                    <div className="flex flex-wrap gap-2">
+                      {([["finance", `ไฟแนนซ์ ${finance.name}`], ["customer", "ลูกค้า"]] as const).map(([mode, label]) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => {
+                            setBuyerMode(mode);
+                            setForm((f) => (f ? { ...f, ...(mode === "finance" ? finance.buyer : customerBuyer) } : f));
+                          }}
+                          className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${
+                            buyerMode === mode ? "border-[#F26B1D] bg-[#F26B1D] text-white" : "border-slate-300 bg-white text-slate-700"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    {buyerMode === "finance" && !finance.tax_ready && (
+                      <p className="text-xs text-amber-700">
+                        ยังไม่ได้กรอกเลขผู้เสียภาษี/ที่อยู่ของ {finance.name} · adm กรอกได้ที่ <b>ใบเสร็จ & ประวัติรถ → ไฟแนนซ์</b> (หรือพิมพ์ลงช่องด้านล่างเลย)
+                      </p>
+                    )}
+                  </div>
+                )}
                 <div className="space-y-1"><Label>ชื่อ / ชื่อบริษัท *</Label><Input value={form.buyer_name} onChange={set("buyer_name")} /></div>
                 <div className="space-y-1"><Label>ที่อยู่ *</Label><Textarea rows={2} value={form.buyer_address} onChange={set("buyer_address")} /></div>
                 <div className="grid grid-cols-2 gap-3">

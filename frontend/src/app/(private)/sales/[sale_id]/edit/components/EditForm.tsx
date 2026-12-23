@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useFieldArray, useForm } from "react-hook-form";
+import { useFinanceNames } from "@/lib/finance";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -159,8 +160,7 @@ const EditForm = ({ order }: EditFormProps) => {
 			installment_count: isFinance ? data.installmentCount : 0,
 			installment_amount: isFinance ? data.installmentAmount : 0,
 			finance_provider:
-				isFinance && (data.paymentMethod === "Cathay" || data.paymentMethod === "ทรัพย์สยาม" || data.paymentMethod === "NPG")
-					? data.paymentMethod : "",
+				isFinance && data.paymentMethod !== "ไฟแนนซ์" ? data.paymentMethod : "",
 			registration_expiry_date: convertToAD(data.registrationExpiryDate) || null, // ✅ แปลงแล้ว
 		};
 
@@ -182,6 +182,8 @@ const EditForm = ({ order }: EditFormProps) => {
 	};
 
 	const isFinance = isFinanceMethod(watch("paymentMethod"));
+	// ✅ รายชื่อไฟแนนซ์จากเมนู ใบเสร็จ → ไฟแนนซ์ (+ NPG + ค่าที่รายการนี้ใช้อยู่)
+	const financeNames = useFinanceNames(order.payment_method);
 	const isNPG = watch("paymentMethod") === "NPG";
 
 	return (
@@ -301,11 +303,9 @@ const EditForm = ({ order }: EditFormProps) => {
 								<SelectContent>
 									<SelectItem value="เงินสด">เงินสด</SelectItem>
 									<SelectItem value="ไฟแนนซ์">ไฟแนนซ์</SelectItem>
-									<SelectItem value="NPG">NPG</SelectItem>
-									<SelectItem value="Cathay">Cathay</SelectItem>
-									<SelectItem value="ทรัพย์สยาม">ทรัพย์สยาม</SelectItem>
-									<SelectItem value="Summit">Summit</SelectItem>
-									<SelectItem value="S Leasing">S Leasing</SelectItem>
+									{financeNames.map((n) => (
+										<SelectItem key={n} value={n}>{n}</SelectItem>
+									))}
 								</SelectContent>
 							</Select>
 						)} />

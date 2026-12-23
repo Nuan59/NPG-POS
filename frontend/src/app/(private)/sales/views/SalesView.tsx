@@ -1,5 +1,6 @@
 "use client";
 
+import { isFinanceMethod } from "@/lib/financeMethod";
 import React, { useMemo, useState } from "react";
 
 import { DataTable } from "@/components/ui/data-table";
@@ -200,7 +201,7 @@ const OrdersView = ({ orders }: OrdersViewProps) => {
     if (paymentFilter !== "__ALL__") {
       if (paymentFilter === "ไฟแนนซ์") {
         filtered = filtered.filter(
-          (o) => o.payment_method === "Cathay" || o.payment_method === "ทรัพย์สยาม" || o.payment_method === "NPG" || o.payment_method === "Summit" || o.payment_method === "S Leasing" || o.payment_method === "CIMB" || o.payment_method === "World Lease" || o.payment_method === "เงินติดล้อ"
+          (o) => isFinanceMethod(o.payment_method)
         );
       } else {
         filtered = filtered.filter(
