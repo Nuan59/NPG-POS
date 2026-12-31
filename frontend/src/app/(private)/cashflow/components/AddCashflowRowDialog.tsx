@@ -135,7 +135,11 @@ const AddCashflowRowDialog = ({
         if (res.status === 409) setUnsent(null); // โหลดรายการใหม่
         return;
       }
-      toast.success(`ส่งเงินให้ ${rcv.name || "adm"} แล้ว ฿${fmt(pickedTotal)} · ${pickedItems.length} รายการ · รอกดรับ (หักลิ้นชักเมื่อรับ)`);
+      toast.success(
+        json?.status === "received"
+          ? `บันทึกว่าเงินอยู่กับคุณแล้ว ฿${fmt(pickedTotal)} · ${pickedItems.length} รายการ (รับทันที)`
+          : `ส่งเงินให้ ${rcv.name || "adm"} แล้ว ฿${fmt(pickedTotal)} · ${pickedItems.length} รายการ · รอกดรับ (หักลิ้นชักเมื่อรับ)`
+      );
       onHandoverDone?.();
       onClose();
     } catch {
@@ -339,7 +343,7 @@ const AddCashflowRowDialog = ({
               disabled={!pickedItems.length || sending || hasBadAmt || !rcv.ready}
               className="flex-1 bg-orange-600 hover:bg-orange-700 disabled:bg-gray-300 text-white text-sm font-medium py-2 rounded-lg"
             >
-              {sending ? "กำลังส่ง..." : `ส่งเงิน ${fmt(pickedTotal)} บาท${rcv.name ? ` ให้ ${rcv.name}` : ""}`}
+              {sending ? "กำลังส่ง..." : rcv.toSelf ? `เก็บเงินไว้เอง ${fmt(pickedTotal)} บาท (รับทันที)` : `ส่งเงิน ${fmt(pickedTotal)} บาท${rcv.name ? ` ให้ ${rcv.name}` : ""}`}
             </button>
           ) : (
             <button

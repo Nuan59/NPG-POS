@@ -1,7 +1,9 @@
 "use client";
-// ✅ เลือกว่าส่งเงินให้ adm คนไหน (ใช้ทั้งหน้า รายรับ-รายจ่าย และหน้าส่งเงิน)
-// มี adm คนเดียว = เลือกให้เลย / หลายคน = ต้องกดเลือกก่อนถึงส่งได้
+// ✅ เลือกว่าส่งเงินให้ใคร (adm / ผู้ตรวจสอบ) ใช้ทั้งหน้า รายรับ-รายจ่าย และหน้าส่งเงิน
+// มีคนรับคนเดียว = เลือกให้เลย / หลายคน = ต้องกดเลือกก่อนถึงส่งได้
+// เลือกตัวเอง (adm ขายเอง) = เงินอยู่กับตัวเองแล้ว ระบบรับให้ทันที
 import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { UserCheck } from "lucide-react";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -29,12 +31,17 @@ export function useReceivers(token?: string, enabled = true) {
   // ยังไม่มี adm ในระบบ = ไม่บังคับเลือก (backend ก็ไม่บังคับ)
   const ready = list !== null && (list.length === 0 || !!sendTo);
   const name = list?.find((r) => r.username === sendTo)?.name || "";
-  return { list, sendTo, setSendTo, ready, name };
+  const { data: session } = useSession();
+  const me = (session as any)?.user?.username as string | undefined;
+  const toSelf = !!sendTo && sendTo === me;
+  return { list, sendTo, setSendTo, ready, name, toSelf };
 }
 
 export default function SendToPicker({
   list, sendTo, setSendTo,
 }: { list: Receiver[] | null; sendTo: string; setSendTo: (v: string) => void }) {
+  const { data: session } = useSession();
+  const me = (session as any)?.user?.username as string | undefined;
   if (list === null) return <p className="text-xs text-gray-400">กำลังโหลดรายชื่อผู้รับ...</p>;
   if (list.length === 0) return null;
   return (
@@ -56,6 +63,7 @@ export default function SendToPicker({
               }`}
             >
               {r.name}
+              {r.username === me && <span className="ml-1 text-xs opacity-75">(ฉัน)</span>}
               {r.role === "mon" && <span className="ml-1 text-xs opacity-75">(ผู้ตรวจสอบ)</span>}
             </button>
           );
