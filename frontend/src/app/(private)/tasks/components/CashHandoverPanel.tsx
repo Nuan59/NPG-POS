@@ -213,7 +213,7 @@ export default function CashHandoverPanel() {
   const submit = async () => {
     setBusy(true);
     try {
-      await api("send-now/", {
+      const sent = await api("send-now/", {
         method: "POST",
         body: JSON.stringify({
           items: selectedItems.map((i) => ({ source: i.source, source_id: i.source_id })),
@@ -221,7 +221,11 @@ export default function CashHandoverPanel() {
           send_to: rcv.sendTo,
         }),
       });
-      toast.success(`ส่งเงินให้ ${rcv.name || "adm"} แล้ว ${baht(selectedTotal)} · รอกดรับ (หักลิ้นชักเมื่อรับ)`);
+      toast.success(
+        (sent as any)?.status === "received"
+          ? `บันทึกว่าเงินอยู่กับคุณแล้ว ${baht(selectedTotal)} (รับทันที)`
+          : `ส่งเงินให้ ${rcv.name || "adm"} แล้ว ${baht(selectedTotal)} · รอกดรับ (หักลิ้นชักเมื่อรับ)`
+      );
       setSendOpen(false);
       setSendNote("");
       load();

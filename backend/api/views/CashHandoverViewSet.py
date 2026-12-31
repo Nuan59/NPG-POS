@@ -35,6 +35,7 @@
 """
 import traceback
 from decimal import Decimal, InvalidOperation
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from django.db import transaction, IntegrityError
@@ -86,6 +87,10 @@ def _display_name(user):
 def _start_at():
     cfg = CashHandoverConfig.objects.order_by('id').first()
     return cfg.start_at if cfg else timezone.now()
+
+
+# วันที่เริ่มนับเงินสดของ adm เป็นค้างส่ง (เวลาไทย)
+ADM_UNSENT_FROM = datetime(2026, 12, 31, 0, 0, tzinfo=ZoneInfo('Asia/Bangkok'))
 
 
 def _admin_usernames():
@@ -223,9 +228,10 @@ def _collect_unsent(username=None):
         except Exception:
             pass  # ตาราง npg_fees ยังไม่ได้สร้าง
 
-    if not username:
-        admins = _admin_usernames()
-        rows = [r for r in rows if r['username'] not in admins]
+    # ✅ adm ขายเองก็ต้องส่ง (ให้ใครก็ได้ รวมถึงตัวเอง / ผู้ตรวจสอบ) - นับตั้งแต่ ADM_UNSENT_FROM
+    #    ก่อนหน้านั้น adm ไม่ต้องส่ง (ระบบเดิม) → ไม่ดึงของเก่าขึ้นมาเป็นค้างส่ง
+    admins = _admin_usernames()
+    rows = [r for r in rows if r['username'] not in admins or (r['record_date'] and r['record_date'] >= ADM_UNSENT_FROM)]
 
     rows.sort(key=lambda r: r['record_date'] or timezone.now(), reverse=True)
     return rows
@@ -644,6 +650,12 @@ def _mark_received(h, received, user, note=''):
     h.save()
 
 
+def receive_if_self(h, user):
+    """ส่งให้ตัวเอง (adm / ผู้ตรวจสอบ) = เงินอยู่กับตัวเองแล้ว → รับครบทันที ไม่ต้องกดรับซ้ำ"""
+    if h.send_to and h.send_to == getattr(user, 'username', None) and _can_receive(user) and h.status == 'pending':
+        _mark_received(h, h.total, user, '')
+
+
 def receive_handover(pk, user, raw_amount=None, note=''):
     """กดรับเงิน (ใช้ทั้งใน POS และลิงก์ผู้ตรวจสอบ) → (ใบ, None) หรือ (None, Response error)"""
     if not _can_receive(user):
@@ -802,6 +814,7 @@ class CashHandoverViewSet(viewsets.ViewSet):
                     note=(request.data.get('note') or '').strip(),
                     send_to=to[0], send_to_name=to[1],
                 )
+                created = h
                 CashHandoverItem.objects.bulk_create([
                     CashHandoverItem(
                         handover=h, source=r['source'], source_id=r['source_id'],
@@ -809,6 +822,7 @@ class CashHandoverViewSet(viewsets.ViewSet):
                     )
                     for r in chosen
                 ])
+                receive_if_self(created, request.user)
         except IntegrityError:
             return Response({'error': 'มีรายการถูกส่งซ้ำ กรุณารีเฟรชแล้วลองใหม่'}, status=status.HTTP_409_CONFLICT)
 
@@ -869,6 +883,7 @@ class CashHandoverViewSet(viewsets.ViewSet):
                     request.user.username, chosen, (request.data.get('note') or '').strip(), status_value='pending',
                     send_to=to,
                 )
+                receive_if_self(h, request.user)
         except IntegrityError:
             return Response({'error': 'มีรายการถูกส่งซ้ำ กรุณารีเฟรชแล้วลองใหม่'}, status=status.HTTP_409_CONFLICT)
 

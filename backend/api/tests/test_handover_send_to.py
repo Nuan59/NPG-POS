@@ -70,3 +70,56 @@ class SendToTests(BaseTestCase):
         self.wife.delete()
         h = self.send().data
         self.assertEqual(h["send_to"], "boss")
+
+
+class AdmSalesMustBeSentTests(BaseTestCase):
+    """adm ขายเองก็ขึ้นค้างส่ง (นับตั้งแต่ ADM_UNSENT_FROM) / ส่งให้ใครก็ได้ / ส่งให้ตัวเอง = รับทันที"""
+
+    def setUp(self):
+        super().setUp()
+        from datetime import timedelta
+        from django.utils import timezone
+        from api.models.CashHandover import CashHandoverConfig
+        CashHandoverConfig.objects.create(start_at=timezone.now() - timedelta(days=400))
+        self.jaiko = make_user("jaiko", "adm", name="Jaiko")
+        self.nuan = make_user("nuan", "adm", name="Nuan")
+        self.ko = make_user("ko", "mon", name="โก๊")
+
+    def pay(self, user, amount=3000):
+        acc = make_npg_account(installment_amount=amount)
+        r = client_for(user).post(f"/npg/accounts/{acc.id}/record_payment/",
+                                  {"amount_paid": amount, "payment_method": "เงินสด", "late_fee": 0}, format="json")
+        return r.data["payment_id"]
+
+    def test_adm_unsent_shows_for_owner_and_overview(self):
+        self.pay(self.jaiko)
+        own = client_for(self.jaiko).get("/cash-handover/unsent/").data
+        self.assertEqual(len(own), 1)
+        groups = client_for(self.nuan).get("/cash-handover/unsent/", {"all": 1}).data
+        self.assertEqual([g["name"] for g in groups], ["Jaiko"])
+        self.assertEqual(client_for(self.nuan).get("/cash-handover/unsent/").data, [])  # ของ Jaiko ไม่ใช่ของ Nuan
+
+    def test_old_adm_cash_not_pulled_in(self):
+        from datetime import timedelta
+        from api.models import NPGPayment
+        from api.views.CashHandoverViewSet import ADM_UNSENT_FROM
+        pid = self.pay(self.jaiko)
+        NPGPayment.objects.filter(pk=pid).update(created_at=ADM_UNSENT_FROM - timedelta(days=1))
+        self.assertEqual(client_for(self.jaiko).get("/cash-handover/unsent/").data, [])
+
+    def send(self, user, pid, to):
+        return client_for(user).post("/cash-handover/send-now/",
+                                     {"items": [{"source": "npg_payment", "source_id": pid}], "send_to": to}, format="json")
+
+    def test_adm_send_to_self_received_now(self):
+        r = self.send(self.jaiko, self.pay(self.jaiko), "jaiko")
+        self.assertEqual(r.status_code, 201, r.content)
+        h = CashHandover.objects.get(pk=r.data["id"])
+        self.assertEqual((h.status, h.received_by), ("received", "Jaiko"))
+        self.assertEqual(client_for(self.jaiko).get("/cash-handover/unsent/").data, [])
+
+    def test_adm_send_to_other_adm_or_auditor_waits(self):
+        for to in ("nuan", "ko"):
+            r = self.send(self.jaiko, self.pay(self.jaiko), to)
+            self.assertEqual(r.status_code, 201, r.content)
+            self.assertEqual(CashHandover.objects.get(pk=r.data["id"]).status, "pending")
