@@ -18,6 +18,8 @@ interface UnsentItem {
   amount: number;
   description: string;
   record_date: string | null;
+  username?: string;
+  owner_name?: string; // ✅ adm เห็นค้างส่งของ adm ทุกคน - บอกว่าเป็นของใคร
 }
 // ประวัติการส่ง (จาก /cash-handover/)
 interface SendHistory {
@@ -75,6 +77,7 @@ const AddCashflowRowDialog = ({
   const sentMode = type === "sent" && allowHandover;
   const handoverMode = sentMode && sendTab === "list";
   const { data: session } = useSession();
+  const myUsername = (session as any)?.user?.username as string | undefined;
   const token = (session as any)?.user?.accessToken as string | undefined;
   const [unsent, setUnsent] = useState<UnsentItem[] | null>(null);
   const [history, setHistory] = useState<SendHistory[]>([]);
@@ -253,6 +256,7 @@ const AddCashflowRowDialog = ({
                           <span className="block truncate">{i.description}</span>
                           <span className="block text-[11px] text-gray-400">
                             {timeTH(i.record_date)} · เต็ม {fmt(i.amount)}
+                            {i.owner_name && i.username !== myUsername && <> · ของ {i.owner_name}</>}
                           </span>
                         </button>
                         <div className="shrink-0 text-right">
