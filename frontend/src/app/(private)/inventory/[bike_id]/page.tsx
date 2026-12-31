@@ -93,7 +93,13 @@ export default async function InventoryViewPage({ params }: PageProps) {
   rows.push(
     { label: "สถานที่เก็บ", value: bike.storage_place_name || bike.storage_place || "-" },
     { label: "หมายเหตุ", value: bike.notes || "-" },
-    { label: "สถานะขาย", value: bike.sold ? "ขายแล้ว" : "ยังไม่ขาย" }
+    { label: "สถานะขาย", value: bike.sold ? "ขายแล้ว" : "ยังไม่ขาย" },
+    {
+      label: "เพิ่มโดย",
+      value: bike.added_by
+        ? `${bike.added_by}${bike.added_at ? " · " + new Date(bike.added_at).toLocaleString("th-TH", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : ""}`
+        : "ไม่ทราบ (เพิ่มก่อนมีระบบบันทึก)",
+    }
   );
 
   const saleInfo = bike.sale_info as

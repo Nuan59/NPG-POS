@@ -260,6 +260,8 @@ export default function ActivityLogPage() {
                     <TableCell className="text-center whitespace-nowrap">
                       {isView ? (
                         <span className="text-xs text-slate-400">เปิดดู</span>
+                      ) : r.method === "PRINT" ? (
+                        <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-700">เอกสาร</span>
                       ) : ok ? (
                         <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">สำเร็จ</span>
                       ) : (

@@ -20,4 +20,6 @@ export interface IBike {
 	source_code?: string | null; // โค้ดที่มา (ทุกคนเห็น)
 	source_name?: string | null; // ชื่อเต็มของที่มา (เฉพาะ adm)
 	source_code_import?: string; // ใช้ตอนนำเข้า CSV
+	added_by?: string | null; // ✅ ใครเพิ่มรถเข้าสต็อก
+	added_at?: string | null;
 }

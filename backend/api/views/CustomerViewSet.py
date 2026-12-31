@@ -6,11 +6,20 @@ from api.models import Customer, Order
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from django.utils import timezone
 from datetime import timedelta
+from api.activity_mixin import ActivityDetailMixin
 
-class CustomerViewSet(viewsets.ModelViewSet):
+class CustomerViewSet(ActivityDetailMixin, viewsets.ModelViewSet):
     queryset = Customer.objects.all().order_by('-id')
     serializer_class = CustomerSerializer
     permission_classes = [IsAuthenticated]
+    activity_labels = {
+        'name': 'ชื่อ', 'phone': 'เบอร์โทร', 'id_card_number': 'เลขบัตร', 'address': 'ที่อยู่',
+        'subdistrict': 'ตำบล', 'district': 'อำเภอ', 'province': 'จังหวัด', 'postal_code': 'รหัสไปรษณีย์',
+        'dob': 'วันเกิด', 'gender': 'เพศ',
+    }
+
+    def activity_title(self, d):
+        return f"ลูกค้า {d.get('name') or '-'}" + (f" · {d['phone']}" if d.get('phone') else "")
     
 
     @action(detail=False, methods=['post'], url_path='import')

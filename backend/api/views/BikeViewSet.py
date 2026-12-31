@@ -8,6 +8,44 @@ from rest_framework.response import Response
 from rest_framework import serializers, status
 from datetime import date
 from rest_framework.permissions import IsAuthenticated
+from api import activity, bike_added_by
+
+
+CATEGORY_TH = {'new': 'รถใหม่', 'pre_owned': 'รถมือสอง'}
+BIKE_LABELS = {
+    'model_name': 'รุ่น', 'model_code': 'รหัสรุ่น', 'color': 'สี', 'chassi': 'เลขตัวถัง', 'engine': 'เลขเครื่อง',
+    'registration_plate': 'ทะเบียน', 'old_registration_plate': 'ทะเบียนเก่า', 'registration_expiry_date': 'วันหมดภาษี',
+    'category': 'ประเภท', 'brand': 'ยี่ห้อ', 'sale_price': 'ราคาขาย', 'wholesale_price': 'ราคาทุน',
+    'wholesale_price_net': 'ราคาทุนสุทธิ', 'received_date': 'วันรับเข้า', 'storage_place_name': 'คลัง',
+    'source_code': 'ที่มา', 'invoice_number': 'เลขใบกำกับ', 'notes': 'หมายเหตุ', 'sold': 'ขายแล้ว',
+}
+COST_FIELDS = ('wholesale_price', 'wholesale_price_net')
+
+
+def _bike_text(d):
+    """รถ 1 คันเป็นประโยคสั้น ๆ: รถใหม่ Honda PCX160 สีแดง · ตัวถัง XXX · ทะเบียน กข 123 · ขาย 89,000"""
+    bits = [CATEGORY_TH.get(d.get('category'), d.get('category') or ''), d.get('brand') or '',
+            d.get('model_name') or '', (f"สี{d['color']}" if d.get('color') else '')]
+    out = " ".join(b for b in bits if b)
+    if d.get('chassi'):
+        out += f" · ตัวถัง {d['chassi']}"
+    if d.get('registration_plate'):
+        out += f" · ทะเบียน {d['registration_plate']}"
+    if d.get('sale_price'):
+        out += f" · ขาย {activity._fmt(d['sale_price'])}"
+    if d.get('storage_place_name'):
+        out += f" · คลัง {d['storage_place_name']}"
+    return out
+
+
+def _attach_added_by(rows):
+    """✅ ใส่ "เพิ่มโดย" ให้รถทุกคัน (ดึงครั้งเดียวทั้งหน้า)"""
+    m = bike_added_by.get_map([r.get('id') for r in rows])
+    for r in rows:
+        hit = m.get(r.get('id'))
+        r['added_by'] = hit['name'] if hit else None
+        r['added_at'] = hit['at'] if hit else None
+    return rows
 
 
 STOCK_CATEGORIES = ('new', 'pre_owned')
@@ -129,6 +167,13 @@ class BikeViewSet(viewsets.ModelViewSet):
 
         return queryset
 
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        rows = response.data.get('results') if isinstance(response.data, dict) else response.data
+        if isinstance(rows, list):
+            _attach_added_by(rows)
+        return response
+
     def retrieve(self, request, *args, **kwargs):
         """
         ดูสินค้าชิ้นเดียว - ถ้าขายแล้ว แนบข้อมูลการขายเบื้องต้น (sale_info) มาด้วย
@@ -136,6 +181,7 @@ class BikeViewSet(viewsets.ModelViewSet):
         instance = self.get_object()
         serializer = self.get_serializer(instance)
         data = serializer.data
+        _attach_added_by([data])
 
         if instance.sold:
             # ✅ bike.order_set มาจาก Order.bikes = ManyToManyField(Bike) ที่ไม่ได้ตั้ง related_name
@@ -170,16 +216,34 @@ class BikeViewSet(viewsets.ModelViewSet):
         err = _check_source(request.data.get('category') or 'new', request.data.get('source'), required=True)
         if err:
             return err
-        return super().create(request, *args, **kwargs)
+        response = super().create(request, *args, **kwargs)
+        bid = response.data.get('id') if isinstance(response.data, dict) else None
+        if bid:
+            bike_added_by.record(bid, request.user)
+            activity.note(request, _bike_text(response.data))
+        return response
 
     def update(self, request, *args, **kwargs):
         # ✅ แก้ไขรถ: ถ้าส่งที่มามา ต้องเป็นที่มาที่มีอยู่จริง (รถในสต็อกห้ามล้างที่มาเป็นค่าว่าง)
+        instance = self.get_object()
         if 'source' in request.data:
-            instance = self.get_object()
             err = _check_source(request.data.get('category') or instance.category, request.data.get('source'), required=True)
             if err:
                 return err
-        return super().update(request, *args, **kwargs)
+        before = dict(self.get_serializer(instance).data)
+        response = super().update(request, *args, **kwargs)
+        if response.status_code < 400 and isinstance(response.data, dict):
+            activity.note(request, f"{before.get('model_name') or ''} ตัวถัง {before.get('chassi') or '-'}")
+            activity.diff_note(request, before, response.data, BIKE_LABELS, hidden=COST_FIELDS)
+        return response
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        text = _bike_text(dict(self.get_serializer(instance).data))
+        response = super().destroy(request, *args, **kwargs)
+        if response.status_code < 400:
+            activity.note(request, text)
+        return response
 
     @action(methods=['POST'], detail=False)
     def import_inventory(self, request):
@@ -232,9 +296,11 @@ class BikeViewSet(viewsets.ModelViewSet):
                     received_date=bike.get('received_date') or date.today(),
                 )
                 created.append(newInstance.id)
+                bike_added_by.record(newInstance.id, request.user, how='import')
             except Exception as e:
                 errors.append(f'Chassi "{chassi_value}": {str(e)}')
 
+        activity.note(request, f"นำเข้ารถ {len(created)} คัน" + (f" / ข้าม {len(errors)} คัน" if errors else ""))
         return Response({
             'message': f'{len(created)} bike(s) imported successfully.',
             'created_ids': created,

@@ -5,12 +5,18 @@ from api.models import Gift
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from api.activity_mixin import ActivityDetailMixin
 
-class GiftViewSet(viewsets.ModelViewSet):
+class GiftViewSet(ActivityDetailMixin, viewsets.ModelViewSet):
     """Listing all gifts in stock"""
     queryset = Gift.objects.all().order_by('name')
     serializer_class = GiftSerializer
     permission_classes = [IsAuthenticated]
+    activity_labels = {'name': 'ชื่อ', 'price': 'ราคา', 'stock': 'คงเหลือ', 'wholesale_price': 'ราคาทุน'}
+    activity_hidden = ('wholesale_price',)
+
+    def activity_title(self, d):
+        return f"ของแถม {d.get('name') or '-'}"
     
     @action(detail=True, methods=['post'])
     def add(self, request, pk=None):
