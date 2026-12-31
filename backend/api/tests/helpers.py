@@ -104,6 +104,8 @@ class BaseTestCase(TestCase):
         input_tax._ready = False
         from api import finance_companies
         finance_companies._ready = False
+        from api import bike_added_by
+        bike_added_by._ready = False
         import importlib
         importlib.import_module("api.views.OrderViewSet")._checklist_ready = False
         super().setUp()

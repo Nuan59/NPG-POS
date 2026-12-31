@@ -133,6 +133,40 @@ def note(request, text):
         pass
 
 
+def _fmt(v):
+    if v is None or v == "":
+        return "-"
+    if isinstance(v, bool):
+        return "ใช่" if v else "ไม่"
+    try:
+        from decimal import Decimal
+        if isinstance(v, str) and re.fullmatch(r"-?\d+\.\d+", v.strip()):
+            v = Decimal(v.strip())  # ราคาจาก serializer เป็นข้อความ "89000.00"
+        if isinstance(v, (int, float, Decimal)) and not isinstance(v, bool):
+            f = float(v)
+            return f"{f:,.0f}" if f == int(f) else f"{f:,.2f}"
+    except Exception:
+        pass
+    return str(v)[:80]
+
+
+def diff_note(request, before, after, labels, hidden=()):
+    """
+    ✅ เขียน "อะไรเปลี่ยน ก่อน → หลัง" เป็นภาษาคน เช่น ราคาขาย 45,000 → 46,000
+    labels = {field: "ชื่อไทย"} (เฉพาะฟิลด์ที่สนใจ) / hidden = ฟิลด์ที่ห้ามโชว์ตัวเลข (เช่น ราคาทุน) → บอกแค่ว่าแก้
+    """
+    try:
+        parts = []
+        for f, label in labels.items():
+            b, a = before.get(f), after.get(f)
+            if _fmt(b) == _fmt(a):
+                continue
+            parts.append(f"{label} (แก้แล้ว)" if f in hidden else f"{label} {_fmt(b)} → {_fmt(a)}")
+        note(request, ("แก้ " + ", ".join(parts)) if parts else "ไม่มีข้อมูลเปลี่ยน")
+    except Exception:
+        pass
+
+
 def skip(request):
     """ไม่ต้องบันทึก request นี้ (เช่น auto-save ที่ไม่มีอะไรเปลี่ยน) - ถ้าพังยังบันทึกเหมือนเดิม"""
     try:

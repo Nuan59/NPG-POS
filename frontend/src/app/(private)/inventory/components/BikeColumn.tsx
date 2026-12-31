@@ -45,6 +45,25 @@ export const BikeColumns: ColumnDef<IBike>[] = [
 		},
 	},
 	{
+		// ✅ ใครเพิ่มรถเข้าสต็อก (เหมือน ขายโดย)
+		accessorKey: "added_by",
+		header: "เพิ่มโดย",
+		cell: ({ row }) => {
+			const { added_by, added_at } = row.original;
+			if (!added_by) return <span className="text-slate-400">-</span>;
+			return (
+				<span className="whitespace-nowrap">
+					{added_by}
+					{added_at && (
+						<span className="block text-[11px] text-slate-400">
+							{new Date(added_at).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" })}
+						</span>
+					)}
+				</span>
+			);
+		},
+	},
+	{
 		accessorKey: "sold",
 		header: "สถานะ",
 		cell: ({ row }) => {

@@ -8,6 +8,9 @@ from django.shortcuts import get_object_or_404
 
 from api.serializers import UserSerializer
 from api.models import User
+from api import activity
+
+ROLE_TH = {"adm": "ผู้จัดการ (adm)", "emp": "พนักงาน", "mon": "ผู้ตรวจสอบ"}
 
 ADMIN_ROLES = ('adm', 'admin', 'administrator')
 
@@ -76,6 +79,7 @@ class UsersViewset(viewsets.ModelViewSet):
             newUser.set_password(password)
             newUser.save()
             serializer = UserSerializer(newUser)
+            activity.note(request, f"{name} ({username}) · {ROLE_TH.get(role, role)}")
 
             return Response({'success': True, 'new_user': serializer.data})
         except:
@@ -96,6 +100,8 @@ class UsersViewset(viewsets.ModelViewSet):
         if err:
             return _deny(err)
         
+        before = {'name': userToEdit.name, 'username': userToEdit.username, 'role': ROLE_TH.get(userToEdit.role, userToEdit.role),
+                  'perms': ", ".join(sorted(k for k, v in (userToEdit.permissions or {}).items() if v))}
         userToEdit.name = name
         userToEdit.username = username
         userToEdit.role = role
@@ -110,6 +116,12 @@ class UsersViewset(viewsets.ModelViewSet):
         
         userToEdit.save()
 
+        after = {'name': userToEdit.name, 'username': userToEdit.username, 'role': ROLE_TH.get(userToEdit.role, userToEdit.role),
+                 'perms': ", ".join(sorted(k for k, v in (userToEdit.permissions or {}).items() if v))}
+        activity.note(request, f"พนักงาน {before['name']}")
+        activity.diff_note(request, before, after, {'name': 'ชื่อ', 'username': 'ชื่อผู้ใช้', 'role': 'ตำแหน่ง', 'perms': 'สิทธิ์'})
+        if password != "":
+            activity.note(request, "เปลี่ยนรหัสผ่าน")
         serializer = UserSerializer(userToEdit)
 
         return Response({'success': True, 'edit_user': serializer.data})
@@ -128,6 +140,9 @@ class UsersViewset(viewsets.ModelViewSet):
             return _deny('เฉพาะผู้จัดการเท่านั้นที่สามารถลบได้')
         if str(kwargs.get('pk')) == str(request.user.pk):
             return Response({'success': False, 'message': 'ไม่สามารถลบตัวเองได้'}, status=status.HTTP_400_BAD_REQUEST)
+        target = User.objects.filter(pk=kwargs.get('pk')).first()
+        if target:
+            activity.note(request, f"{target.name} ({target.username})")
         try:
             return super().destroy(request, *args, **kwargs)
         except ProtectedError:
@@ -167,6 +182,7 @@ class UsersViewset(viewsets.ModelViewSet):
 
         serializer = UserSerializer(userToToggle)
         status_text = "เปิดใช้งาน" if userToToggle.is_active else "ปิดใช้งาน"
+        activity.note(request, f"{status_text}บัญชี {userToToggle.name} ({userToToggle.username})")
 
         return Response({
             'success': True,

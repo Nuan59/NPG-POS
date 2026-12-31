@@ -121,8 +121,18 @@ def activity_log_view(request):
     """
     path = str(request.data.get("path") or "")[:300]
     title = str(request.data.get("title") or "").strip()[:100]
+    kind = str(request.data.get("kind") or "view")
     activity.skip(request)  # ไม่ให้ middleware บันทึกซ้ำเป็น POST
-    if path.startswith("/"):
+    if not path.startswith("/"):
+        return Response({"ok": True})
+    if kind in ("print", "download"):
+        # ✅ พิมพ์ / ดาวน์โหลดเอกสาร - เก็บแยก method PRINT (ไม่ถูกซ่อนรวมกับการเปิดหน้า)
+        file = str(request.data.get("file") or "").strip()[:200]
+        label = "พิมพ์" if kind == "print" else "ดาวน์โหลด"
+        activity.write(user=request.user, method="PRINT", path=path, status=200,
+                       action=f"{label}เอกสาร", detail=" · ".join(x for x in (title, file) if x),
+                       ip=activity.client_ip(request))
+    else:
         activity.write(user=request.user, method="VIEW", path=path, status=200,
                        action=f"เปิดหน้า {title}".strip() if title else "เปิดหน้า",
                        ip=activity.client_ip(request))

@@ -502,6 +502,17 @@ class OrderViewSet(viewsets.ModelViewSet):
             except Exception as e:
                 print(f"⚠️ ลงรายรับอัตโนมัติไม่สำเร็จ Order #{new_order.id}: {e}")
 
+            try:
+                bike = new_order.bikes.first()
+                activity.note(request, " · ".join(x for x in [
+                    f"{new_order.transaction_type or 'ขาย'} O-{new_order.id:08d}",
+                    new_order.customer.name if new_order.customer else '',
+                    f"{bike.model_name} ตัวถัง {bike.chassi or '-'}" if bike else '',
+                    f"{new_order.payment_method or '-'} / {new_order.payment_type or '-'}",
+                    f"ยอด {activity._fmt(new_order.total)} ฿",
+                ] if x))
+            except Exception:
+                pass
             return Response({"success": True, "data": new_order.id})
         
         except Exception as e:
@@ -530,6 +541,9 @@ class OrderViewSet(viewsets.ModelViewSet):
             from api.views.CashHandoverViewSet import _sale_due_today
             from api.views.CashflowView import handover_block
             due_before = _sale_due_today(order_to_edit)
+            labels = {'payment_method': 'ประเภทการซื้อ', 'discount': 'ส่วนลด', 'down_payment': 'เงินดาวน์',
+                      'total': 'ยอดรวม', 'notes': 'หมายเหตุ'}
+            before = {f: getattr(order_to_edit, f) for f in labels}
 
             with transaction.atomic():
 
@@ -612,6 +626,8 @@ class OrderViewSet(viewsets.ModelViewSet):
                         return Response({'status': 'error', 'message': f'แก้ยอดเงินไม่ได้: {blocked}', 'error': blocked}, status=400)
                     _post_sale_income(order_to_edit, only_if_exists=True)
 
+            activity.note(request, f"O-{order_to_edit.id:08d} · {order_to_edit.customer.name if order_to_edit.customer else '-'}")
+            activity.diff_note(request, before, {f: getattr(order_to_edit, f) for f in labels}, labels)
             return Response({'message': 'order edited!'}, status=200)
         
         except Order.DoesNotExist:
