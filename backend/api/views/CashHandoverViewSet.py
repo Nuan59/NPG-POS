@@ -290,6 +290,23 @@ def _sale_due_today(o):
     return max(due, Decimal('0'))
 
 
+def _send_pool(user):
+    """
+    รายการที่คนนี้กดส่งได้
+    - adm: เงินสดค้างส่งของ adm ทุกคน (ลิ้นชักเดียวกัน - Nuan ส่งยอดที่ Jaiko ขายได้)
+    - คนอื่น: เฉพาะของตัวเอง
+    """
+    if str(getattr(user, 'role', '') or '').lower() == 'adm':
+        admins = _admin_usernames()
+        rows = [r for r in _collect_unsent(None) if r['username'] in admins]
+    else:
+        rows = _collect_unsent(user.username)
+    names = dict(User.objects.filter(username__in={r['username'] for r in rows}).values_list('username', 'name')) if rows else {}
+    for r in rows:
+        r['owner_name'] = names.get(r['username']) or r['username']
+    return rows
+
+
 def _row_json(r):
     return {
         'source': r['source'],
@@ -298,6 +315,7 @@ def _row_json(r):
         'description': r['description'],
         'record_date': r['record_date'],
         'username': r['username'],
+        'owner_name': r.get('owner_name') or r['username'],
     }
 
 
@@ -725,7 +743,7 @@ class CashHandoverViewSet(viewsets.ViewSet):
                 g['items'].append(_row_json(r))
             return Response(sorted(groups.values(), key=lambda g: -g['total']))
 
-        rows = _collect_unsent(request.user.username)
+        rows = _send_pool(request.user)
         return Response([_row_json(r) for r in rows])
 
     @action(detail=False, methods=['post'], url_path='set-cash-amount')
@@ -772,12 +790,16 @@ class CashHandoverViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['get'])
     def summary(self, request):
         data = {'unsent_count': 0, 'unsent_total': 0.0, 'pending_to_receive': 0}
+        if str(getattr(request.user, 'role', '') or '').lower() == 'adm':
+            rows = _send_pool(request.user)
+            data['unsent_count'] = len(rows)
+            data['unsent_total'] = float(sum(r['amount'] for r in rows))
         if _is_reviewer(request):
             data['pending_to_receive'] = CashHandover.objects.filter(status='pending').count()
             # ✅ ใบที่พนักงานเลือกส่งให้ adm คนนี้
             data['pending_to_me'] = CashHandover.objects.filter(status='pending', send_to=request.user.username).count()
         else:
-            rows = _collect_unsent(request.user.username)
+            rows = _send_pool(request.user)
             data['unsent_count'] = len(rows)
             data['unsent_total'] = float(sum(r['amount'] for r in rows))
         return Response(data)
@@ -794,7 +816,7 @@ class CashHandoverViewSet(viewsets.ViewSet):
             return Response({'error': 'กรุณาเลือกรายการที่จะส่งอย่างน้อย 1 รายการ'}, status=status.HTTP_400_BAD_REQUEST)
 
         # ✅ ยอดเงินคำนวณจากรายการต้นทางจริงฝั่ง backend เสมอ และส่งได้เฉพาะรายการของตัวเองที่ยังไม่เคยส่ง
-        mine = {(r['source'], r['source_id']): r for r in _collect_unsent(request.user.username)}
+        mine = {(r['source'], r['source_id']): r for r in _send_pool(request.user)}
         chosen = [mine[k] for k in keys if k in mine]
         if len(chosen) != len(keys):
             return Response(
@@ -851,7 +873,7 @@ class CashHandoverViewSet(viewsets.ViewSet):
             if it.get('amount') not in (None, ''):
                 wanted[k] = it.get('amount')
 
-        mine = {(r['source'], r['source_id']): r for r in _collect_unsent(request.user.username)}
+        mine = {(r['source'], r['source_id']): r for r in _send_pool(request.user)}
         chosen = []
         for k in keys:
             if k not in mine:

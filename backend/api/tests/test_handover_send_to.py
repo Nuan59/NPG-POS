@@ -97,7 +97,9 @@ class AdmSalesMustBeSentTests(BaseTestCase):
         self.assertEqual(len(own), 1)
         groups = client_for(self.nuan).get("/cash-handover/unsent/", {"all": 1}).data
         self.assertEqual([g["name"] for g in groups], ["Jaiko"])
-        self.assertEqual(client_for(self.nuan).get("/cash-handover/unsent/").data, [])  # ของ Jaiko ไม่ใช่ของ Nuan
+        # ✅ adm อีกคนเห็นค้างส่งของ Jaiko ด้วย (ลิ้นชักเดียวกัน) พร้อมบอกว่าเป็นของใคร
+        other = client_for(self.nuan).get("/cash-handover/unsent/").data
+        self.assertEqual([(r["username"], r["owner_name"]) for r in other], [("jaiko", "Jaiko")])
 
     def test_old_adm_cash_not_pulled_in(self):
         from datetime import timedelta
@@ -123,3 +125,14 @@ class AdmSalesMustBeSentTests(BaseTestCase):
             r = self.send(self.jaiko, self.pay(self.jaiko), to)
             self.assertEqual(r.status_code, 201, r.content)
             self.assertEqual(CashHandover.objects.get(pk=r.data["id"]).status, "pending")
+
+    def test_other_adm_can_send_jaiko_sale_staff_cannot(self):
+        pid = self.pay(self.jaiko)
+        staff = make_user("emp1", "emp", name="เอ")
+        self.assertEqual(client_for(staff).get("/cash-handover/unsent/").data, [])
+        self.assertEqual(self.send(staff, pid, "nuan").status_code, 409)
+        r = self.send(self.nuan, pid, "ko")
+        self.assertEqual(r.status_code, 201, r.content)
+        h = CashHandover.objects.get(pk=r.data["id"])
+        self.assertEqual((h.created_by_username, h.send_to, h.status), ("nuan", "ko", "pending"))
+        self.assertEqual(client_for(self.jaiko).get("/cash-handover/unsent/").data, [])
