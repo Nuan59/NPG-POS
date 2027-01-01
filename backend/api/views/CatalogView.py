@@ -20,6 +20,10 @@ def _is_adm(user):
 @permission_classes([AllowAny])
 def public_catalog(request):
     models = catalog.build()
+    try:
+        catalog.auto_fill_background(models)  # รุ่นที่ยังไม่มีรูป → หาจากเว็บแบรนด์เบื้องหลัง (ครั้งหน้าที่เปิดจะเห็นรูป)
+    except Exception:
+        pass
     brands = []
     for m in models:
         if m["brand"] not in brands:

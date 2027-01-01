@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
-import { Copy, ExternalLink, ImageOff, Check, Loader2, Download } from "lucide-react";
+import { Copy, ExternalLink, ImageOff, Check, Loader2, Download, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -133,7 +133,12 @@ export default function CatalogSettingsPage() {
 									<h2 className="text-lg font-bold text-slate-900">{m.name}</h2>
 									<span className="text-xs text-slate-500">{m.codes.join(" · ")} · มีในสต็อก {m.count} คัน</span>
 									{m.missing > 0 && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-600">ขาดรูป {m.missing} สี</span>}
-									<Button size="sm" variant="outline" className="ml-auto" disabled={!!fetching} onClick={() => fetchBrand(m)}>
+									<Button asChild size="sm" variant="outline" className="ml-auto">
+										<a href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`${m.brand} ${m.name} ${m.colors.map((c) => c.name).join(" ")}`)}`} target="_blank" rel="noreferrer">
+											<Search className="mr-1" size={14} /> ค้นรูปใน Google
+										</a>
+									</Button>
+									<Button size="sm" variant="outline" disabled={!!fetching} onClick={() => fetchBrand(m)}>
 										{fetching === m.key ? <Loader2 className="mr-1 animate-spin" size={14} /> : <Download className="mr-1" size={14} />} ดึงรูปจากเว็บแบรนด์
 									</Button>
 								</div>

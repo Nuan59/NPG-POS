@@ -14,3 +14,5 @@ ALLOWED_HOSTS = ["testserver", "localhost"]
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
 MIGRATION_MODULES = {"api": None}
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+CATALOG_AUTO_FILL = False  # เทสห้ามยิงเว็บแบรนด์

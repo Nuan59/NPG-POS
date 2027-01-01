@@ -92,3 +92,15 @@ class BrandFetchTests(BaseTestCase):
         self.assertFalse(r.data["ok"]); self.assertIn("ฮอนด้า", r.data["message"])
         r = client_for(make_user("s1", "emp")).post("/catalog/brand-fetch/", {"brand": "Yamaha", "model": "NMAX"}, format="json")
         self.assertEqual(r.status_code, 403)
+
+    def test_auto_fill_only_missing_yamaha(self):
+        from api import catalog
+        Bike.objects.create(model_name="NMAX", model_code="X", chassi="Y2", color="แดง", brand="Yamaha", category="new", sale_price=84000)
+        Bike.objects.create(model_name="PCX160", model_code="X", chassi="H2", color="แดง", brand="Honda", category="new", sale_price=90000)
+        catalog._auto_tried.clear()
+        todo = catalog.pending_auto(catalog.build())
+        self.assertEqual(todo, [("Yamaha", "NMAX", ["แดง"])])
+        self.assertEqual(catalog.pending_auto(catalog.build()), [])  # ไม่ลองซ้ำใน 6 ชม.
+        self.assertEqual(catalog.auto_fill_one(*todo[0]), ["", "แดง"])
+        imgs = {k[2]: v for k, v in catalog.images().items()}
+        self.assertIn("super-red/0.png", imgs["แดง"]["image_url"])
