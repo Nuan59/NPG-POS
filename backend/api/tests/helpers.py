@@ -108,6 +108,8 @@ class BaseTestCase(TestCase):
         bike_added_by._ready = False
         from api import catalog
         catalog._ready = False
+        from api import site
+        site._ready = False
         import importlib
         importlib.import_module("api.views.OrderViewSet")._checklist_ready = False
         super().setUp()

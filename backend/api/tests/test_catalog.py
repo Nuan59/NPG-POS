@@ -106,3 +106,48 @@ class BrandFetchTests(BaseTestCase):
         self.assertEqual(catalog.auto_fill_one(*todo[0]), ["", "แดง"])
         imgs = {k[2]: v for k, v in catalog.images().items()}
         self.assertIn("super-red/0.png", imgs["แดง"]["image_url"])
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+
+
+class SiteTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.boss = make_user("boss", "adm")
+
+    def test_settings_saved_cleaned_and_public(self):
+        c = client_for(self.boss)
+        r = c.post("/site/settings/", {"hours": "ทุกวัน 8:00-17:30", "line_url": "javascript:alert(1)", "founded_year": "abcd",
+                                       "facebook_url": "https://facebook.com/npg", "promos": [{"image": "https://x/p.jpg", "title": "ลดจัด"}, {"title": "ไม่มีรูป"}],
+                                       "junk": "x"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        s = r.data["settings"]
+        self.assertEqual((s["line_url"], s["founded_year"], len(s["promos"])), ("", "", 1))
+        self.assertNotIn("junk", s)
+        # แก้บางช่อง ช่องอื่นต้องอยู่เหมือนเดิม
+        c.post("/site/settings/", {"line_id": "@npg"}, format="json")
+        pub = APIClient().get("/public/catalog/").data["site"]
+        self.assertEqual((pub["hours"], pub["line_id"], pub["facebook_url"]), ("ทุกวัน 8:00-17:30", "@npg", "https://facebook.com/npg"))
+
+    def test_media_upload_sniffs_type_and_serves_public(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        c = client_for(self.boss)
+        bad = c.post("/site/media/", {"file": SimpleUploadedFile("x.png", b"<svg onload=alert(1)>", content_type="image/png")})
+        self.assertEqual(bad.status_code, 400)
+        ok = c.post("/site/media/", {"file": SimpleUploadedFile("x.bin", PNG, content_type="text/html")})
+        self.assertEqual(ok.status_code, 200, ok.data)
+        r = APIClient().get(ok.data["url"])
+        self.assertEqual((r.status_code, r["Content-Type"], r.content), (200, "image/png", PNG))
+        self.assertEqual(APIClient().get("/public/media/999999/").status_code, 404)
+
+    def test_model_info_on_public_and_staff_forbidden(self):
+        Bike.objects.create(model_name="PCX160 ABS", model_code="X", chassi="P1", color="ขาว", brand="Honda", category="new")
+        c = client_for(self.boss)
+        c.post("/catalog/model-info/", {"brand": "Honda", "model": "pcx160  abs", "info": {"category": "scooter", "highlights": "- ABS\n\n- กุญแจรีโมต", "gallery": ["http://x", "https://y/1.jpg"]}}, format="json")
+        m = APIClient().get("/public/catalog/").data["models"][0]
+        self.assertEqual(m["slug"], "honda-pcx160-abs")
+        self.assertEqual((m["info"]["category"], m["info"]["highlights"], m["info"]["gallery"]), ("scooter", "ABS\nกุญแจรีโมต", ["https://y/1.jpg"]))
+        staff = client_for(make_user("s1", "emp"))
+        for url in ("/site/settings/", "/catalog/model-info/"):
+            self.assertEqual(staff.post(url, {}, format="json").status_code, 403)

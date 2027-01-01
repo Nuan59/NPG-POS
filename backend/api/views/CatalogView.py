@@ -4,6 +4,8 @@ GET  /public/catalog/          สาธารณะ (ไม่ต้องล�
 GET  /catalog/admin/           adm: รุ่นทั้งหมด + สีไหนยังไม่มีรูป
 POST /catalog/images/          adm: { brand, model, color ('' = รูปกลางของรุ่น), image_url, source_url? } image_url ว่าง = ลบ
 """
+import re
+
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -28,7 +30,8 @@ def public_catalog(request):
     for m in models:
         if m["brand"] not in brands:
             brands.append(m["brand"])
-    resp = Response({"shop": catalog.SHOP, "brands": brands, "models": models})
+    resp = Response({"shop": catalog.SHOP, "brands": brands, "models": models,
+                     "site": site.get_settings(), "categories": site.CATEGORIES})
     resp["Cache-Control"] = "public, max-age=60"
     return resp
 
@@ -52,7 +55,7 @@ def catalog_set_image(request):
     url = str(d.get("image_url") or "").strip()
     if not brand or not model:
         return Response({"error": "กรุณาระบุยี่ห้อและรุ่น"}, status=400)
-    if url and not url.startswith("https://"):
+    if url and not (url.startswith("https://") or re.fullmatch(r"/public/media/\d+/", url)):
         return Response({"error": "ลิงก์รูปต้องขึ้นต้นด้วย https://"}, status=400)
     catalog.set_image(brand, model, color, url, d.get("source_url") or "", request.user.username)
     what = f"{brand} {model}" + (f" สี{color}" if color else " (รูปกลาง)")
@@ -92,3 +95,72 @@ def catalog_brand_fetch(request):
     miss = [c for c in colors if c not in r["matches"]]
     return Response({"ok": True, "page_url": page, "done": done, "unmatched": miss,
                      "web_colors": [{"name": c["name"], "image": c["image"]} for c in r["colors"]]})
+
+
+# ---------- เว็บร้าน: ตั้งค่า / รูป / รายละเอียดรุ่น ----------
+from django.http import HttpResponse, Http404  # noqa: E402
+
+from api import site  # noqa: E402
+
+SETTING_LABELS = {"tagline": "คำโปรย", "intro": "ข้อความหน้าแรก", "about": "เรื่องร้าน", "founded_year": "ปีที่เปิดร้าน",
+                  "hours": "เวลาเปิดปิด", "line_url": "ลิงก์ LINE", "line_id": "LINE ID", "facebook_url": "เฟซบุ๊ก", "tiktok_url": "TikTok"}
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def site_settings(request):
+    if not _is_adm(request.user):
+        return Response({"error": "เฉพาะ adm"}, status=403)
+    if request.method == "GET":
+        return Response({"settings": site.get_settings(), "categories": site.CATEGORIES})
+    if not isinstance(request.data, dict):
+        return Response({"error": "ข้อมูลไม่ถูกต้อง"}, status=400)
+    before = site.get_settings()
+    after = site.save_settings(request.data, request.user.username)
+    changed = [SETTING_LABELS[k] for k in SETTING_LABELS if before.get(k) != after.get(k)]
+    if before["promos"] != after["promos"]:
+        changed.append(f"โปรโมชั่น {len(before['promos'])} → {len(after['promos'])} รายการ")
+    if before["gallery"] != after["gallery"]:
+        changed.append(f"รูปร้าน {len(before['gallery'])} → {len(after['gallery'])} รูป")
+    activity.note(request, "แก้ตั้งค่าเว็บร้าน: " + (", ".join(changed) or "ไม่มีอะไรเปลี่ยน"))
+    return Response({"ok": True, "settings": after})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def site_media_upload(request):
+    if not _is_adm(request.user):
+        return Response({"error": "เฉพาะ adm"}, status=403)
+    f = request.FILES.get("file")
+    data = f.read(site.MAX_MEDIA_BYTES + 1) if f else b""
+    media_id, err = site.add_media(data, request.user.username)
+    if err:
+        return Response({"error": err}, status=400)
+    return Response({"ok": True, "id": media_id, "url": f"/public/media/{media_id}/"})
+
+
+@api_view(["GET"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def public_media(request, media_id):
+    got = site.get_media(media_id)
+    if not got:
+        raise Http404
+    resp = HttpResponse(got[1], content_type=got[0])
+    resp["Cache-Control"] = "public, max-age=31536000, immutable"  # รูปไม่เปลี่ยน (อัปใหม่ = id ใหม่)
+    resp["X-Content-Type-Options"] = "nosniff"
+    return resp
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def catalog_model_info(request):
+    if not _is_adm(request.user):
+        return Response({"error": "เฉพาะ adm"}, status=403)
+    d = request.data if isinstance(request.data, dict) else {}
+    brand, model = str(d.get("brand") or "").strip(), str(d.get("model") or "").strip()
+    if not brand or not model:
+        return Response({"error": "กรุณาระบุยี่ห้อและรุ่น"}, status=400)
+    info = site.save_model_info(brand, model, d.get("info"), request.user.username)
+    activity.note(request, f"แก้รายละเอียดรุ่นบนเว็บ {brand} {model}")
+    return Response({"ok": True, "info": info})

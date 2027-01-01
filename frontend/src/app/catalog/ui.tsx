@@ -1,0 +1,128 @@
+"use client";
+// ✅ ชิ้นส่วนที่ใช้ร่วมกันของเว็บร้าน: รูปรถ (มีเงารถแทนถ้ารูปเสีย) / เวทีเปลี่ยนสีแบบแถบเอียงกวาด / ป้ายสีแขวน
+import { useEffect, useRef, useState } from "react";
+import { mediaUrl } from "@/lib/siteMedia";
+
+export type CatalogColor = { name: string; swatch: string[]; image: string };
+export type ModelInfo = { category: string; highlights: string; tagline: string; gallery: string[]; video_url: string };
+export type CatalogModel = { key: string; slug: string; brand: string; name: string; codes: string[]; image: string; colors: CatalogColor[]; info: ModelInfo };
+export type SiteSettings = {
+	tagline: string; intro: string; about: string; founded_year: string; hours: string;
+	line_url: string; line_id: string; facebook_url: string; tiktok_url: string;
+	promos: { image: string; title: string; text: string }[];
+	gallery: { image: string; caption: string }[];
+};
+export type Shop = { name: string; legal_name: string; address: string; phone: string };
+export type CatalogData = { shop: Shop; brands: string[]; models: CatalogModel[]; site?: SiteSettings; categories?: [string, string][] };
+
+export const FALLBACK_SHOP: Shop = { name: "นพดลมอเตอร์กรุ้ป", legal_name: "", address: "", phone: "099-376-8889" };
+
+export const swatchBg = (s: string[]) =>
+	s.length > 1 ? `linear-gradient(135deg, ${s.map((c, i) => `${c} ${(i / s.length) * 100}% ${((i + 1) / s.length) * 100}%`).join(",")})` : s[0];
+
+export function useStill() {
+	const [still, setStill] = useState(false);
+	useEffect(() => {
+		const m = window.matchMedia("(prefers-reduced-motion: reduce)");
+		setStill(m.matches);
+		const on = () => setStill(m.matches);
+		m.addEventListener("change", on);
+		return () => m.removeEventListener("change", on);
+	}, []);
+	return still;
+}
+
+const BIKE_PATH = "M48 86l34-42h38l18 20h34M120 44l-10-16h-18M138 64l-26 22H74M172 86l-24-42h18";
+
+/** รถยังไม่มีรูป: วาดเงารถ + ชื่อยี่ห้อแทน */
+export function BikeFallback({ brand, name, small = false }: { brand: string; name: string; small?: boolean }) {
+	return (
+		<div className="flex h-full w-full flex-col items-center justify-center text-[#1e2432]/30">
+			<svg viewBox="0 0 220 120" className="w-[70%]" fill="none" stroke="currentColor" strokeWidth={small ? 6 : 5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+				<circle cx="48" cy="86" r="26" /><circle cx="172" cy="86" r="26" /><path d={BIKE_PATH} />
+			</svg>
+			{!small && <><span className="moto mt-2 text-lg">{brand}</span><span className="text-xs">{name}</span></>}
+		</div>
+	);
+}
+
+export function BikeImage({ src, brand, name, className = "", small = false, eager = false }: { src: string; brand: string; name: string; className?: string; small?: boolean; eager?: boolean }) {
+	const [bad, setBad] = useState(false);
+	const ref = useRef<HTMLImageElement>(null);
+	// รูปเสียก่อนหน้าเว็บโหลดเสร็จ (onError ยังไม่ทันผูก) → เช็กซ้ำ จะได้ไม่ขึ้นไอคอนรูปแตก
+	useEffect(() => { const el = ref.current; setBad(!!el && el.complete && el.naturalWidth === 0); }, [src]);
+	if (!src || bad) return <BikeFallback brand={brand} name={name} small={small} />;
+	// eslint-disable-next-line @next/next/no-img-element -- รูปจากเว็บแบรนด์/ระบบ (คนละโดเมน)
+	return <img ref={ref} src={mediaUrl(src)} alt={`${brand} ${name}`} referrerPolicy="no-referrer" loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setBad(true)} className={`h-full w-full object-contain ${className}`} />;
+}
+
+/** เวที: เปลี่ยนรุ่น/สี = แถบส้มเอียง 5 แถบกวาดผ่าน แล้วรูปใหม่เผยออกมา */
+export function Stage({ model, tone, still }: { model: CatalogModel; tone: number; still: boolean }) {
+	const want = `${model.key}#${tone}`;
+	const [shown, setShown] = useState({ id: want, model, tone });
+	const [incoming, setIncoming] = useState<{ id: string; model: CatalogModel; tone: number } | null>(null);
+	useEffect(() => {
+		if (want === shown.id) return;
+		if (still) { setShown({ id: want, model, tone }); return; }
+		setIncoming({ id: want, model, tone });
+		const t = setTimeout(() => { setShown({ id: want, model, tone }); setIncoming(null); }, 760);
+		return () => clearTimeout(t);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [want]);
+	const src = (m: CatalogModel, t: number) => m.colors[t]?.image || m.image;
+	return (
+		<div className="relative aspect-[4/3] w-full">
+			<span aria-hidden className="absolute inset-x-[12%] bottom-[7%] h-[8%] rounded-[50%] bg-black/25 blur-lg" />
+			<div key={shown.id} className="absolute inset-0 roll-in">
+				<BikeImage eager src={src(shown.model, shown.tone)} brand={shown.model.brand} name={shown.model.name} />
+			</div>
+			{incoming && (
+				<>
+					<div aria-hidden className="pointer-events-none absolute inset-0 z-20 flex overflow-hidden">
+						{[0, 1, 2, 3, 4].map((i) => (
+							<span key={i} className="wipe-bar h-full flex-1 bg-[var(--brand)]" style={{ animationDelay: `${i * 45}ms`, opacity: 0.9 - i * 0.12 }} />
+						))}
+					</div>
+					<div className="absolute inset-0 z-30 wipe-in">
+						<BikeImage eager src={src(incoming.model, incoming.tone)} brand={incoming.model.brand} name={incoming.model.name} />
+					</div>
+				</>
+			)}
+		</div>
+	);
+}
+
+/** ป้ายสีแขวน (กด = เปลี่ยนสีบนเวที) */
+export function ColorTags({ model, tone, onPick }: { model: CatalogModel; tone: number; onPick: (i: number) => void }) {
+	const col = model.colors[tone];
+	return (
+		<>
+			<p className="mt-5 text-sm font-semibold">สีที่มีในร้าน{col ? `: ${col.name}` : ""}</p>
+			<div className="mt-2 flex flex-wrap gap-3">
+				{model.colors.map((c, i) => (
+					<button key={c.name} type="button" onClick={() => onPick(i)} aria-pressed={i === tone} title={c.name}
+						className={`tag-swing flex flex-col items-center gap-1 rounded-lg px-1 pb-1 text-[11px] font-semibold ${i === tone ? "text-[var(--asphalt)]" : "text-[var(--muted)]"}`}
+						style={{ animationDelay: `${i * 70}ms` }}>
+						<span aria-hidden className="h-3 w-px bg-[#1e2432]/40" />
+						<span className={`block h-9 w-9 rounded-full ring-2 transition ${i === tone ? "scale-110 ring-[var(--brand)]" : "ring-white"}`} style={{ background: swatchBg(c.swatch) }} />
+						<span className="max-w-[5.5rem] truncate">{c.name}</span>
+					</button>
+				))}
+			</div>
+		</>
+	);
+}
+
+export function InStock() {
+	return (
+		<p className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--asphalt)] px-3 py-1 text-xs font-semibold text-white">
+			<span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" /> มีรถพร้อมส่งในร้าน
+		</p>
+	);
+}
+
+export function share(title: string) {
+	const url = window.location.href;
+	if (navigator.share) navigator.share({ title, url }).catch(() => {});
+	else navigator.clipboard?.writeText(`${title} ${url}`);
+}
