@@ -15,7 +15,7 @@ from api.models import Bike
 from .helpers import BaseTestCase, client_for, make_customer, make_npg_account, make_order, make_user
 
 # route ที่ตั้งใจให้เปิดได้โดยไม่ล็อกอิน
-PUBLIC = {"", "login/", "auth/token/", "auth/token/refresh/"}
+PUBLIC = {"", "login/", "auth/token/", "auth/token/refresh/", "public/catalog/"}
 SKIP_PREFIX = ("admin/", "dev/")
 
 
