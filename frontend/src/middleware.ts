@@ -49,6 +49,6 @@ export default withAuth(
  */
 export const config = {
 	matcher: [
-		"/((?!login|exec/|api|_next|.*\\.).*)",
+		"/((?!login|exec/|catalog|api|_next|.*\\.).*)",
 	],
 };

@@ -6,6 +6,7 @@ import {
   Recycle,
   Plus,
   Download,
+  BookOpen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,12 @@ export default async function InventoryDashboard() {
                 <Link href="/inventory/add">
                   <Plus className="mr-2 h-5 w-5" />
                   เพิ่มสินค้า
+                </Link>
+              </Button>
+              <Button asChild variant="outline" className="bg-white/20 text-white border-white/30 hover:bg-white/30 backdrop-blur-sm font-bold">
+                <Link href="/inventory/catalog">
+                  <BookOpen className="mr-2 h-5 w-5" />
+                  แคตตาล็อก
                 </Link>
               </Button>
               <Button asChild variant="outline" className="bg-white/20 text-white border-white/30 hover:bg-white/30 backdrop-blur-sm font-bold">
