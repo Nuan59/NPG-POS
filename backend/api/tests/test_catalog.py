@@ -53,3 +53,42 @@ class CatalogTests(BaseTestCase):
     def test_only_adm_manages(self):
         self.assertEqual(client_for(self.staff).get("/catalog/admin/").status_code, 403)
         self.assertEqual(client_for(self.staff).post("/catalog/images/", {"brand": "Honda", "model": "X", "image_url": "https://a"}, format="json").status_code, 403)
+
+
+YAMAHA_LIST = '<a href="/commuter/nmax-2025/overview"></a><a href="/commuter/nmax-2026/overview"></a><a href="/commuter/grand-filano-hybrid-special-edition-2026/overview"></a>'
+IMG = "//storagetym.blob.core.windows.net/p/nmax-2026/lineup-360-{c}/{n}.png?v=1"
+YAMAHA_NMAX = "".join(f'<img src="{IMG.format(c=c, n=n)}">' for c in ("vivid-black", "glossy-white", "super-red") for n in (0, 2, 4, 6))
+
+
+class BrandFetchTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        from unittest import mock
+        from api import brand_images
+        brand_images._cache.clear()
+        pages = {"https://www.yamaha-motor.co.th/commuter/model": YAMAHA_LIST, "https://www.yamaha-motor.co.th/bigbike/model": "",
+                 "https://www.yamaha-motor.co.th/commuter/nmax-2026/overview": YAMAHA_NMAX}
+        p = mock.patch.object(brand_images, "_get", side_effect=lambda u: pages[u])
+        p.start(); self.addCleanup(p.stop)
+        self.boss = make_user("boss", "adm")
+
+    def test_yamaha_fills_base_and_matched_colours_without_overwriting(self):
+        from api import catalog
+        Bike.objects.create(model_name="NMAX", model_code="X", chassi="Y1", color="ดำ", brand="Yamaha", category="new", sale_price=84000)
+        catalog.set_image("Yamaha", "NMAX", "ขาว", "https://mine/white.png", "", "boss")
+        c = client_for(self.boss)
+        r = c.post("/catalog/brand-fetch/", {"brand": "Yamaha", "model": "NMAX", "colors": ["ดำ", "ขาว", "ม่วง"]}, format="json")
+        self.assertTrue(r.data["ok"], r.data)
+        self.assertIn("nmax-2026", r.data["page_url"])
+        self.assertEqual(r.data["unmatched"], ["ม่วง"])
+        imgs = {k[2]: v["image_url"] for k, v in catalog.images().items()}
+        self.assertTrue(imgs[""].startswith("https://storagetym") and imgs[""].endswith("/0.png?v=1"))
+        self.assertIn("vivid-black/0.png", imgs["ดำ"])
+        self.assertEqual(imgs["ขาว"], "https://mine/white.png")  # ตั้งเองไว้ ไม่ทับ
+
+    def test_honda_explains_and_staff_forbidden(self):
+        c = client_for(self.boss)
+        r = c.post("/catalog/brand-fetch/", {"brand": "Honda", "model": "PCX160"}, format="json")
+        self.assertFalse(r.data["ok"]); self.assertIn("ฮอนด้า", r.data["message"])
+        r = client_for(make_user("s1", "emp")).post("/catalog/brand-fetch/", {"brand": "Yamaha", "model": "NMAX"}, format="json")
+        self.assertEqual(r.status_code, 403)

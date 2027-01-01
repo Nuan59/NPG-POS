@@ -32,7 +32,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from api.views.CustomTokenView import CustomTokenObtainPairView, logout_view
 from api.views.WorkHoursView import WorkHoursView
 from api.views.ActivityLogView import activity_logs, activity_log_users, activity_log_view
-from api.views.CatalogView import public_catalog, catalog_admin, catalog_set_image
+from api.views.CatalogView import public_catalog, catalog_admin, catalog_set_image, catalog_brand_fetch
 from api.views.PartsViewSet import PartsViewSet
 from api.views.ReceiptsView import receipt_list
 from api.views.FinanceCompanyView import finance_company_list, finance_company_detail
@@ -946,6 +946,7 @@ urlpatterns = [
     path("public/catalog/", public_catalog, name="public-catalog"),
     path("catalog/admin/", catalog_admin, name="catalog-admin"),
     path("catalog/images/", catalog_set_image, name="catalog-images"),
+    path("catalog/brand-fetch/", catalog_brand_fetch, name="catalog-brand-fetch"),
     path("activity-logs/", activity_logs, name="activity-logs"),
     path("activity-logs/users/", activity_log_users, name="activity-log-users"),
     path("activity-logs/view/", activity_log_view, name="activity-log-view"),

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
-import { Copy, ExternalLink, ImageOff, Check, Loader2 } from "lucide-react";
+import { Copy, ExternalLink, ImageOff, Check, Loader2, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -78,6 +78,24 @@ export default function CatalogSettingsPage() {
 		load();
 	};
 
+	const [fetching, setFetching] = useState("");
+	const fetchBrand = async (m: Model) => {
+		setFetching(m.key);
+		try {
+			const r = await fetch(`${API}/catalog/brand-fetch/`, {
+				method: "POST",
+				headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+				body: JSON.stringify({ brand: m.brand, model: m.name, colors: m.colors.map((c) => c.name) }),
+			});
+			const d = await r.json().catch(() => null);
+			if (!r.ok) { toast.error(d?.error || "ดึงรูปไม่สำเร็จ"); return; }
+			if (!d?.ok) { toast.error(d?.message || "ไม่เจอรูป", { duration: 8000 }); return; }
+			const miss = (d.unmatched || []).length ? ` · สี${d.unmatched.join(", ")} ไม่เจอบนเว็บ ใส่เองได้` : "";
+			toast.success(d.done?.length ? `ได้รูปแล้ว: ${d.done.join(", ")}${miss}` : `มีรูปครบอยู่แล้ว${miss}`, { duration: 8000 });
+			load();
+		} finally { setFetching(""); }
+	};
+
 	const missing = (models || []).reduce((n, m) => n + m.missing, 0);
 
 	return (
@@ -114,7 +132,10 @@ export default function CatalogSettingsPage() {
 									<span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-white">{m.brand}</span>
 									<h2 className="text-lg font-bold text-slate-900">{m.name}</h2>
 									<span className="text-xs text-slate-500">{m.codes.join(" · ")} · มีในสต็อก {m.count} คัน</span>
-									{m.missing > 0 && <span className="ml-auto rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-600">ขาดรูป {m.missing} สี</span>}
+									{m.missing > 0 && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-600">ขาดรูป {m.missing} สี</span>}
+									<Button size="sm" variant="outline" className="ml-auto" disabled={!!fetching} onClick={() => fetchBrand(m)}>
+										{fetching === m.key ? <Loader2 className="mr-1 animate-spin" size={14} /> : <Download className="mr-1" size={14} />} ดึงรูปจากเว็บแบรนด์
+									</Button>
 								</div>
 								<div className="mt-2 divide-y">
 									<ImageRow label="รูปกลางของรุ่น" value={m.base_image} onSave={save(m, "")} />
