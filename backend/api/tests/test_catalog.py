@@ -30,11 +30,13 @@ class CatalogTests(BaseTestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(len(r.data["models"]), 1)
         m = r.data["models"][0]
-        self.assertEqual((m["name"], m["price_from"], m["price_to"]), ("PCX160", 89000.0, 91000.0))
+        self.assertEqual(m["name"], "PCX160")
+        self.assertNotIn("price_from", m)
+        self.assertNotIn("price", m["colors"][0])
         self.assertEqual([c["name"] for c in m["colors"]], ["แดง-ดำ", "ขาว"])
         self.assertEqual(m["colors"][0]["swatch"], ["#c8102e", "#141414"])
         text = str(r.data)
-        for secret in ("C1", "ABC", "70000", "count"):
+        for secret in ("C1", "ABC", "70000", "89000", "91000", "price", "count"):
             self.assertNotIn(secret, text)
 
     def test_admin_sets_images_and_sees_missing(self):

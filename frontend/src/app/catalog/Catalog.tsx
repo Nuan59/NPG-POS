@@ -1,23 +1,19 @@
 "use client";
-// ✅ แคตตาล็อกหน้าร้าน (สาธารณะ) - โชว์รูม: เลือกรุ่นแล้วรถวิ่งเข้ามากลางเวที ป้ายสีแขวนอยู่ข้างๆ
+// ✅ เว็บร้าน (สาธารณะ) - ไม่โชว์ราคาเด็ดขาด (เจ้าของร้านสั่ง) / โชว์รูม: เลือกรุ่นแล้วรถวิ่งเข้ามากลางเวที ป้ายสีแขวนอยู่ข้างๆ
 // กดป้ายสี = เปลี่ยนรูปด้วยแถบเอียงกวาด / แถวรุ่นด้านล่างปัดซ้ายขวาได้บนมือถือ / คนที่ตั้งค่าลดการเคลื่อนไหวจะไม่มีแอนิเมชัน
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Contact, NAV, PhoneIcon, Services, Steps, tel } from "./Sections";
 
-export type CatalogColor = { name: string; swatch: string[]; image: string; price: number | null };
-export type CatalogModel = {
-	key: string; brand: string; name: string; codes: string[];
-	price_from: number | null; price_to: number | null; image: string; colors: CatalogColor[];
-};
+export type CatalogColor = { name: string; swatch: string[]; image: string };
+export type CatalogModel = { key: string; brand: string; name: string; codes: string[]; image: string; colors: CatalogColor[] };
 export type CatalogData = {
 	shop: { name: string; legal_name: string; address: string; phone: string };
 	brands: string[];
 	models: CatalogModel[];
 };
 
-const baht = (n: number | null | undefined) => (n ? `฿${Math.round(n).toLocaleString("en-US")}` : "สอบถามราคา");
 const swatchBg = (s: string[]) =>
 	s.length > 1 ? `linear-gradient(135deg, ${s.map((c, i) => `${c} ${(i / s.length) * 100}% ${((i + 1) / s.length) * 100}%`).join(",")})` : s[0];
-const tel = (p: string) => `tel:${p.replace(/[^0-9+]/g, "")}`;
 
 /** รถยังไม่มีรูป: วาดเงารถ + ชื่อยี่ห้อแทน (ห้ามมีกล่องเทาเปล่า) */
 function BikeFallback({ brand, name, small = false }: { brand: string; name: string; small?: boolean }) {
@@ -44,10 +40,12 @@ function BikeFallback({ brand, name, small = false }: { brand: string; name: str
 
 function BikeImage({ src, brand, name, className = "", small = false }: { src: string; brand: string; name: string; className?: string; small?: boolean }) {
 	const [bad, setBad] = useState(false);
-	useEffect(() => setBad(false), [src]);
+	const ref = useRef<HTMLImageElement>(null);
+	// รูปเสียก่อนหน้าเว็บโหลดเสร็จ (onError ยังไม่ทันผูก) → เช็กซ้ำหลังโหลด จะได้ไม่ขึ้นไอคอนรูปแตก
+	useEffect(() => { const el = ref.current; setBad(!!el && el.complete && el.naturalWidth === 0); }, [src]);
 	if (!src || bad) return <BikeFallback brand={brand} name={name} small={small} />;
 	// eslint-disable-next-line @next/next/no-img-element -- รูปจากเว็บแบรนด์ (คนละโดเมน)
-	return <img src={src} alt={`${brand} ${name}`} referrerPolicy="no-referrer" loading="lazy" decoding="async" onError={() => setBad(true)} className={`h-full w-full object-contain ${className}`} />;
+	return <img ref={ref} src={src} alt={`${brand} ${name}`} referrerPolicy="no-referrer" loading="lazy" decoding="async" onError={() => setBad(true)} className={`h-full w-full object-contain ${className}`} />;
 }
 
 function Stage({ model, tone, still }: { model: CatalogModel; tone: number; still: boolean }) {
@@ -139,12 +137,18 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 				<div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
 					{/* eslint-disable-next-line @next/next/no-img-element */}
 					<img src="/logo.png" alt={shop.name} className="h-9 w-auto rounded bg-white px-1.5 py-0.5" />
-					<span className="moto hidden text-lg sm:block">{shop.name}</span>
-					<a href={tel(shop.phone)} className="ml-auto inline-flex min-h-10 items-center gap-2 rounded-full bg-[var(--brand)] px-4 text-sm font-semibold text-white shadow hover:bg-[var(--brand-strong)]">
-						<svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg>
-						{shop.phone}
+					<span className="moto hidden text-lg lg:block">{shop.name}</span>
+					<nav className="ml-auto hidden items-center gap-1 text-sm font-semibold md:flex">
+						{NAV.map(([id, label]) => <a key={id} href={`#${id}`} className="rounded-full px-3 py-2 text-white/80 hover:bg-white/10 hover:text-white">{label}</a>)}
+					</nav>
+					<a href={tel(shop.phone)} className="ml-auto md:ml-2 inline-flex min-h-10 items-center gap-2 rounded-full bg-[var(--brand)] px-4 text-sm font-semibold text-white shadow hover:bg-[var(--brand-strong)]">
+						<PhoneIcon />
+						<span className="hidden sm:inline">{shop.phone}</span><span className="sm:hidden">โทร</span>
 					</a>
 				</div>
+				<nav className="flex gap-1 overflow-x-auto px-3 pb-2 text-[13px] font-semibold [scrollbar-width:none] md:hidden">
+					{NAV.map(([id, label]) => <a key={id} href={`#${id}`} className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-white/85">{label}</a>)}
+				</nav>
 				<div className="cat-stripe" />
 			</header>
 
@@ -158,7 +162,7 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 							<br />พร้อมออกจากร้าน
 						</h1>
 						<p className="hero-in-3 mt-4 max-w-md text-[15px] text-white/75">
-							ดูรุ่น สี และราคาของรถที่มีอยู่ในร้านตอนนี้ อัปเดตตามสต็อกจริงทุกวัน
+							ดูรุ่นและสีของรถที่มีอยู่ในร้านตอนนี้ อัปเดตตามสต็อกจริงทุกวัน ราคาและโปรโมชั่น โทรถามร้านได้เลย
 						</p>
 						<div className="hero-in-3 mt-6 flex flex-wrap gap-2 text-sm">
 							<span className="rounded-full bg-white/10 px-3 py-1.5"><b className="moto text-base">{data?.models.length ?? 0}</b> รุ่น</span>
@@ -166,7 +170,7 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 							{(data?.brands || []).slice(0, 4).map((b) => <span key={b} className="rounded-full border border-white/20 px-3 py-1.5">{b}</span>)}
 						</div>
 						<div className="hero-in-3 mt-7 flex flex-wrap gap-3">
-							<a href="#showroom" className="inline-flex min-h-11 items-center rounded-lg bg-[var(--brand)] px-5 font-semibold hover:bg-[var(--brand-strong)]">ดูรถทุกรุ่น →</a>
+							<a href="#new" className="inline-flex min-h-11 items-center rounded-lg bg-[var(--brand)] px-5 font-semibold hover:bg-[var(--brand-strong)]">ดูรถทุกรุ่น →</a>
 							<a href={tel(shop.phone)} className="inline-flex min-h-11 items-center rounded-lg border border-white/30 px-5 font-semibold hover:bg-white/10">โทรถามร้าน</a>
 						</div>
 					</div>
@@ -202,7 +206,7 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 				) : (
 					<>
 						{/* เลือกยี่ห้อ */}
-						<div id="showroom" className="flex scroll-mt-20 flex-wrap items-center gap-2 pt-10">
+						<div id="new" className="flex scroll-mt-28 flex-wrap items-center gap-2 pt-10">
 							<h2 className="cat-accent moto mr-3 text-2xl">โชว์รูม</h2>
 							{["", ...data.brands].map((b) => (
 								<button key={b || "all"} type="button" onClick={() => setBrand(b)}
@@ -225,9 +229,8 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 										<p className="kicker text-[var(--brand-strong)]">{model.brand.toUpperCase()}</p>
 										<h3 className="moto mt-1 text-4xl leading-tight sm:text-5xl">{model.name}</h3>
 										{!!model.codes.length && <p className="mt-1 text-xs text-[var(--muted)]">รหัสรุ่น {model.codes.join(" · ")}</p>}
-										<p className="mt-4 text-sm text-[var(--muted)]">ราคา{col?.price && model.price_from !== model.price_to ? ` สี${col.name}` : ""}</p>
-										<p className="moto text-3xl text-[var(--asphalt)]">
-											{col?.price ? baht(col.price) : model.price_from === model.price_to ? baht(model.price_from) : `${baht(model.price_from)} – ${baht(model.price_to)}`}
+										<p className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--asphalt)] px-3 py-1 text-xs font-semibold text-white">
+											<span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" /> มีรถพร้อมส่งในร้าน
 										</p>
 										{/* ป้ายสีแขวน */}
 										<p className="mt-5 text-sm font-semibold">สีที่มีในร้าน{col ? ` · ${col.name}` : ""}</p>
@@ -243,9 +246,9 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 											))}
 										</div>
 										<div className="mt-6 flex flex-wrap gap-2">
-											<a href={tel(shop.phone)} className="inline-flex min-h-11 items-center rounded-lg bg-[var(--asphalt)] px-5 font-semibold text-white hover:bg-black">โทรจองคันนี้</a>
+											<a href={tel(shop.phone)} className="inline-flex min-h-11 items-center rounded-lg bg-[var(--asphalt)] px-5 font-semibold text-white hover:bg-black">โทรถามราคา / จองคันนี้</a>
 											<button type="button" onClick={() => {
-												const text = `${model.brand} ${model.name}${col ? ` สี${col.name}` : ""} ${col?.price ? baht(col.price) : ""} - ${shop.name}`;
+												const text = `${model.brand} ${model.name}${col ? ` สี${col.name}` : ""} - ${shop.name}`;
 												if (navigator.share) navigator.share({ title: text, url: window.location.href }).catch(() => {});
 												else navigator.clipboard?.writeText(`${text} ${window.location.href}`);
 											}} className="inline-flex min-h-11 items-center rounded-lg border border-[#1e2432]/25 bg-white/60 px-5 font-semibold hover:bg-white">แชร์</button>
@@ -273,7 +276,7 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 						)}
 
 						{/* ทุกรุ่น */}
-						<h2 className="cat-accent moto mt-14 text-2xl">ทุกรุ่นในร้านตอนนี้</h2>
+						<h2 id="all" className="cat-accent moto mt-14 scroll-mt-28 text-2xl">ทุกรุ่นในร้านตอนนี้</h2>
 						<div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
 							{models.map((m, i) => (
 								<button key={m.key} type="button" onClick={() => choose(i, true)}
@@ -284,7 +287,7 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 									</span>
 									<span className="block p-3">
 										<span className="moto block truncate text-lg leading-tight">{m.name}</span>
-										<span className="mt-0.5 block text-sm font-semibold text-[var(--brand-strong)]">{m.price_from === m.price_to ? baht(m.price_from) : `เริ่ม ${baht(m.price_from)}`}</span>
+										<span className="mt-0.5 block text-xs font-semibold text-[var(--brand-strong)]">{m.codes[0] ? `รหัส ${m.codes[0]}` : m.brand}</span>
 										<span className="mt-2 flex items-center gap-1">
 											{m.colors.slice(0, 6).map((c) => <span key={c.name} title={c.name} className="h-3.5 w-3.5 rounded-full ring-1 ring-black/15" style={{ background: swatchBg(c.swatch) }} />)}
 											<span className="ml-1 text-[11px] text-[var(--muted)]">{m.colors.length} สี</span>
@@ -296,6 +299,9 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 					</>
 				)}
 			</main>
+			<Services />
+			<Steps phone={shop.phone} />
+			<Contact shop={shop} />
 
 			<footer className="cat-glow text-white">
 				<div className="cat-stripe" />
@@ -303,7 +309,8 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 					<div>
 						<p className="moto text-2xl">{shop.name}</p>
 						{shop.address && <p className="mt-2 text-sm text-white/70">{shop.address}</p>}
-						<p className="mt-1 text-xs text-white/50">ราคาและสีอาจเปลี่ยนแปลงตามสต็อก สอบถามร้านก่อนเดินทาง</p>
+						<p className="mt-1 text-xs text-white/50">รุ่นและสีเปลี่ยนตามสต็อก โทรเช็กก่อนเดินทางได้</p>
+						<p className="mt-4 text-xs text-white/40">© {new Date().getFullYear()} {shop.legal_name || shop.name}</p>
 					</div>
 					<div className="flex flex-wrap items-start gap-2 sm:justify-end">
 						<a href={tel(shop.phone)} className="inline-flex min-h-11 items-center rounded-lg bg-[var(--brand)] px-5 font-semibold hover:bg-[var(--brand-strong)]">โทร {shop.phone}</a>
@@ -314,6 +321,10 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 					</div>
 				</div>
 			</footer>
+			<a href={tel(shop.phone)} aria-label={`โทร ${shop.phone}`}
+				className="call-pop fixed bottom-4 right-4 z-50 grid h-14 w-14 place-items-center rounded-full bg-[var(--brand)] text-white shadow-[0_10px_30px_rgb(242_107_29/.5)] md:hidden">
+				<PhoneIcon className="h-6 w-6" />
+			</a>
 		</div>
 	);
 }

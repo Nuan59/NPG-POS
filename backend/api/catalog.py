@@ -163,6 +163,12 @@ def build(include_missing=False):
             row["missing"] = sum(1 for c in colors if not c["image"])
         out.append(row)
     out.sort(key=lambda r: (key(r["brand"]) != "honda", key(r["brand"]), r["price_from"] or 0, r["name"]))
+    if not include_missing:
+        # ✅ หน้าสาธารณะไม่โชว์ราคา (เจ้าของร้านสั่ง) - ตัดทิ้งตั้งแต่หลังบ้าน ไม่ส่งออกไปเลย
+        for r in out:
+            r.pop("price_from", None); r.pop("price_to", None)
+            for c in r["colors"]:
+                c.pop("price", None)
     return out
 
 

@@ -6,9 +6,9 @@ import "./catalog.css";
 const kanit = Kanit({ weight: ["400", "500", "600", "700", "800"], style: ["normal", "italic"], subsets: ["latin", "thai"], display: "swap", variable: "--font-moto" });
 
 export const metadata: Metadata = {
-	title: "รถใหม่ป้ายแดง · นพดลมอเตอร์กรุ้ป",
-	description: "รถจักรยานยนต์ใหม่พร้อมขาย ดูรุ่น สี และราคา นพดลมอเตอร์กรุ้ป ร้องกวาง แพร่ โทร 099-376-8889",
-	openGraph: { title: "รถใหม่ป้ายแดง · นพดลมอเตอร์กรุ้ป", description: "ดูรุ่น สี และราคารถที่มีในร้านตอนนี้", images: ["/logo.png"] },
+	title: "นพดลมอเตอร์กรุ้ป · รถใหม่ป้ายแดง ร้องกวาง แพร่",
+	description: "รถจักรยานยนต์ใหม่พร้อมขาย ไฟแนนซ์ ทะเบียน ศูนย์ซ่อม อะไหล่ นพดลมอเตอร์กรุ้ป ร้องกวาง แพร่ โทร 099-376-8889",
+	openGraph: { title: "นพดลมอเตอร์กรุ้ป · รถใหม่ป้ายแดง ร้องกวาง แพร่", description: "ดูรุ่นและสีรถที่มีในร้านตอนนี้ โทรถามราคาและโปรโมชั่นได้เลย", images: ["/logo.png"] },
 };
 
 export default function CatalogLayout({ children }: { children: React.ReactNode }) {
