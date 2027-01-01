@@ -8,6 +8,7 @@
 """
 import re
 import threading
+import time
 
 from django.db import connection
 
@@ -162,4 +163,75 @@ def build(include_missing=False):
             row["missing"] = sum(1 for c in colors if not c["image"])
         out.append(row)
     out.sort(key=lambda r: (key(r["brand"]) != "honda", key(r["brand"]), r["price_from"] or 0, r["name"]))
+    if not include_missing:
+        # ✅ หน้าสาธารณะไม่โชว์ราคา (เจ้าของร้านสั่ง) - ตัดทิ้งตั้งแต่หลังบ้าน ไม่ส่งออกไปเลย
+        for r in out:
+            r.pop("price_from", None); r.pop("price_to", None)
+            for c in r["colors"]:
+                c.pop("price", None)
     return out
+
+
+# ---------- เติมรูปเองจากเว็บแบรนด์ (ตอนมีคนเปิดแคตตาล็อก ทำเบื้องหลัง ไม่ให้หน้าช้า) ----------
+
+_auto_tried = {}   # (brand_key, model_key) → เวลาที่ลองล่าสุด
+_auto_lock = threading.Lock()
+AUTO_RETRY = 6 * 3600
+AUTO_BRANDS = ("yamaha",)
+
+
+def auto_fill_one(brand, model, colors):
+    """หารูปรุ่นนี้จากเว็บแบรนด์ ตั้งเฉพาะช่องที่ยังว่าง (ไม่ทับรูปที่ adm ใส่เอง) → รายการที่ตั้ง"""
+    from api import brand_images
+    r = brand_images.lookup(brand, model, colors)
+    if not r.get("found"):
+        return []
+    have = {k[2] for k, v in images().items() if k[0] == key(brand) and k[1] == key(model) and v["image_url"]}
+    done = []
+    if "" not in have:
+        set_image(brand, model, "", r["image"], r["page_url"], "auto")
+        done.append("")
+    for sc, web in r["matches"].items():
+        if key(sc) not in have:
+            set_image(brand, model, sc, web["image"], r["page_url"], "auto")
+            done.append(sc)
+    return done
+
+
+def pending_auto(models):
+    """รุ่นที่ยังขาดรูป + ยี่ห้อที่ดึงเองได้ + ไม่ได้ลองใน 6 ชม."""
+    now, out = time.time(), []
+    with _auto_lock:
+        for m in models:
+            if str(m["brand"]).lower() not in AUTO_BRANDS:
+                continue
+            if m.get("image") and all(c.get("image") and c["image"] != m["image"] for c in m["colors"]):
+                continue
+            k = (key(m["brand"]), key(m["name"]))
+            if now - _auto_tried.get(k, 0) < AUTO_RETRY:
+                continue
+            _auto_tried[k] = now
+            out.append((m["brand"], m["name"], [c["name"] for c in m["colors"]]))
+    return out
+
+
+def _run_auto(todo):
+    from django.db import connection as conn
+    try:
+        for brand, model, colors in todo:
+            try:
+                auto_fill_one(brand, model, colors)
+            except Exception:
+                pass
+    finally:
+        conn.close()
+
+
+def auto_fill_background(models):
+    from django.conf import settings
+    if not getattr(settings, "CATALOG_AUTO_FILL", True):
+        return 0
+    todo = pending_auto(models)
+    if todo:
+        threading.Thread(target=_run_auto, args=(todo,), daemon=True).start()
+    return len(todo)

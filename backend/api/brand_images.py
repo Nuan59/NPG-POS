@@ -16,10 +16,10 @@ TTL = 6 * 3600
 
 # คำสีภาษาไทย → คำภาษาอังกฤษที่เว็บแบรนด์ใช้ในชื่อสี
 COLOR_WORDS = {
-    "ขาว": ["white"], "ดำ": ["black"], "แดง": ["red"], "เทา": ["gray", "grey"], "เงิน": ["silver"],
-    "น้ำเงิน": ["blue", "navy"], "ฟ้า": ["blue", "cyan", "sky"], "กรม": ["navy"], "เขียว": ["green", "matcha"],
-    "เหลือง": ["yellow"], "ส้ม": ["orange"], "ชมพู": ["pink"], "ม่วง": ["purple", "violet"],
-    "น้ำตาล": ["brown"], "ครีม": ["cream", "beige", "ivory"], "ทอง": ["gold"], "บรอนซ์": ["bronze"],
+    "ขาว": ["white"], "ดำ": ["black", "obsidian"], "แดง": ["red"], "เทา": ["gray", "grey", "charcoal", "chacoal", "ash"],
+    "เงิน": ["silver"], "น้ำเงิน": ["blue", "navy"], "ฟ้า": ["blue", "cyan", "sky", "aqua"], "กรม": ["navy"],
+    "เขียว": ["green", "matcha", "olive", "mint"], "เหลือง": ["yellow"], "ส้ม": ["orange"], "ชมพู": ["pink"],
+    "ม่วง": ["purple", "violet"], "น้ำตาล": ["brown", "mocha"], "ครีม": ["cream", "beige", "ivory"], "ทอง": ["gold"], "บรอนซ์": ["bronze"],
     "ด้าน": ["matte"], "เงา": ["glossy", "metallic"],
 }
 
@@ -82,7 +82,7 @@ def yamaha_colors(section, slug):
     html = _get(f"{YAMAHA}/{section}/{slug}/overview")
     found = {}
     for path, color, frame, query in re.findall(
-        r"//(storagetym\.blob\.core\.windows\.net/[^\"' )]+?/lineup-360-([a-z0-9-]+))/(\d+)\.png(\?[^\"' )]*)?", html
+        r"//(storagetym\.blob\.core\.windows\.net/[^\"' )]+?/(?:lineup-360-|line-up-360/|line-up/|lineup/)([a-z0-9-]+))/(\d+)\.png(\?[^\"' )]*)?", html
     ):
         c = found.setdefault(color, {"slug": color, "name": color.replace("-", " ").title(), "frames": {}})
         c["frames"][int(frame)] = f"https://{path}/{frame}.png{query or ''}"
@@ -96,17 +96,26 @@ def yamaha_colors(section, slug):
     return out
 
 
-def match_color(thai, colors):
-    """สีในสต็อก (ภาษาไทย) → สีบนเว็บที่ตรงที่สุด (นับคำที่ตรงกัน) ไม่ตรงเลย = None"""
-    words = []
-    low = str(thai or "").lower()
-    for th, en in COLOR_WORDS.items():
+def color_words(thai):
+    """"น้ำเงิน-ดำ" → [["blue","navy"], ["black","obsidian"]] (คำยาวก่อน: น้ำเงิน ไม่ใช่ เงิน)"""
+    low, groups = str(thai or "").lower(), []
+    for th in sorted(COLOR_WORDS, key=len, reverse=True):
         if th in low:
-            words += en
-    words += [w for w in re.findall(r"[a-z]+", low)]
+            groups.append(COLOR_WORDS[th])
+            low = low.replace(th, " ")
+    groups += [[w] for w in re.findall(r"[a-z]{3,}", low)]
+    return groups
+
+
+def match_color(thai, colors, prefer=""):
+    """สีในสต็อก (ภาษาไทย) → สีบนเว็บที่ตรงที่สุด (นับกลุ่มคำที่ตรง) ไม่ตรงเลย = None / prefer เช่น "abs" ใช้ตัดสินเสมอ"""
+    groups = color_words(thai)
     best, score = None, 0
     for c in colors:
-        s = sum(1 for w in words if w in c["slug"])
+        s = sum(1 for g in groups if any(w in c["slug"] for w in g))
+        if not s:
+            continue
+        s = s * 10 + (1 if prefer and prefer in c["slug"] else 0) - (1 if not prefer and "abs" in c["slug"] else 0)
         if s > score:
             best, score = c, s
     return best
@@ -122,10 +131,12 @@ def lookup(brand, model_name, stock_colors=()):
                                            "เปิดเว็บฮอนด้าในเครื่อง กดค้างที่รูปรถ → คัดลอกที่อยู่รูป แล้วมาวางในช่องรูป"}
     if b != "yamaha":
         return {"found": False, "message": f"ยังดึงรูปจากเว็บ {brand} ไม่ได้ วางลิงก์รูปเองได้เลย"}
+    prefer = "abs" if re.search(r"\babs\b", str(model_name), re.I) else ""
+    search = re.sub(r"\b(abs|std|cbs|smart key|keyless)\b", " ", str(model_name), flags=re.I).strip() or model_name
     try:
-        page = best_page(model_name, yamaha_pages())
+        page = best_page(search, yamaha_pages())
         if not page:
-            return {"found": False, "message": f"ไม่เจอรุ่น {model_name} ในเว็บ Yamaha ลองแก้ชื่อรุ่นในสต็อกให้ตรงกับเว็บ หรือวางลิงก์รูปเอง"}
+            return {"found": False, "message": f"ไม่เจอรุ่น {search} ในเว็บ Yamaha ลองแก้ชื่อรุ่นในสต็อกให้ตรงกับเว็บ หรือวางลิงก์รูปเอง"}
         colors = yamaha_colors(*page)
     except Exception:
         return {"found": False, "message": "เปิดเว็บ Yamaha ไม่ได้ตอนนี้ ลองใหม่อีกครั้ง"}
@@ -133,7 +144,7 @@ def lookup(brand, model_name, stock_colors=()):
         return {"found": False, "message": "หน้ารุ่นนี้ในเว็บ Yamaha ไม่มีรูปแยกสี วางลิงก์รูปเองได้เลย"}
     matches = {}
     for sc in stock_colors:
-        m = match_color(sc, colors)
+        m = match_color(sc, colors, prefer)
         if m:
             matches[sc] = m
     return {"found": True, "brand": "Yamaha", "page_url": f"{YAMAHA}/{page[0]}/{page[1]}/overview",
