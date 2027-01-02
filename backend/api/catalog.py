@@ -87,6 +87,19 @@ def images():
         return {(key(b), m, col): {"image_url": u, "source_url": s} for b, m, col, u, s in c.fetchall()}
 
 
+def reset_all():
+    """✅ ล้างแคตตาล็อกทั้งหมด (รูปรุ่น/สี รายละเอียดรุ่น รุ่นที่ลงไว้) ให้พนักงานลงใหม่ - ไม่แตะโปรโมชั่น/รูปหน้าร้าน/ไฟล์ที่อัปโหลด"""
+    from api import site
+    ensure_tables(); site.ensure_tables()
+    n = {}
+    with connection.cursor() as c:
+        for name, t in (("images", TABLE), ("infos", "catalog_model_info"), ("models", "catalog_listed_models")):
+            c.execute(f"SELECT COUNT(*) FROM {t}")
+            n[name] = c.fetchone()[0]
+            c.execute(f"DELETE FROM {t}")
+    return n
+
+
 def set_image(brand, model, color, image_url, source_url="", user=""):
     ensure_tables()
     b, m, col = str(brand or "").strip()[:40], key(model)[:200], key(color)[:100]
@@ -109,10 +122,11 @@ def _stock_bikes():
     )
 
 
-def build(include_missing=False):
+def build(include_missing=False, listed_only=True):
     """
     รุ่นที่มีในสต็อก → [{key, brand, name, codes, price_from, price_to, count, image, colors: [...]}]
     include_missing=True (หน้าตั้งค่าของ adm) → บอกว่าสีไหนยังไม่มีรูป
+    listed_only=True → เฉพาะรุ่นที่พนักงานลงเอง (เจ้าของร้านสั่ง: เว็บโชว์เฉพาะที่ลงแล้ว รถในสต็อกที่ตรงรุ่น = พร้อมส่ง)
     """
     imgs = images()
     models = {}
@@ -185,12 +199,17 @@ def build(include_missing=False):
             "colors": colors,
             "ready": m["count"] > 0,   # มีในสต็อก = พร้อมส่ง / ไม่มี = สั่งจอง
         }
+        row["_listed"] = bool(m.get("listed"))
         if include_missing:
             row["count"] = m["count"]
             row["base_image"] = base
             row["missing"] = sum(1 for c in colors if not c["image"])
             row["listed"] = bool(m.get("listed"))
         out.append(row)
+    if listed_only:
+        out = [r for r in out if r["_listed"]]
+    for r in out:
+        r.pop("_listed", None)
     infos = site.model_infos()
     for r in out:
         r["slug"] = site.slug(r["brand"], r["name"])

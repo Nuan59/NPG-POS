@@ -111,6 +111,7 @@ ACTIONS = [
     (r"^/catalog/brand-fetch/?$", "POST", "ดึงรูปจากเว็บแบรนด์"),
     (r"^/catalog/model-info/?$", "POST", "แก้รายละเอียดรุ่นบนเว็บ"),
     (r"^/catalog/listed-model/?$", "POST", "เพิ่ม/ลบรุ่นบนเว็บ"),
+    (r"^/catalog/reset/?$", "POST", "ล้างแคตตาล็อกทั้งหมด"),
     (r"^/site/settings/?$", "POST", "แก้ตั้งค่าเว็บร้าน"),
     (r"^/site/media/?$", "POST", "อัปโหลดรูปเว็บร้าน"),
     (r"^/dev/", "GET|POST", "เครื่องมือผู้ดูแลระบบ (dev)"),

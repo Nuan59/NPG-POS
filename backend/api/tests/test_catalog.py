@@ -12,6 +12,11 @@ def bike(chassi, name="PCX160", color="แดง-ดำ", price=89000, **kw):
                                wholesale_price_net=70000, **kw)
 
 
+def listing(brand="Honda", name="PCX160", colors=(), codes=()):
+    from api import site
+    site.save_listed_model(brand, name, list(colors), "t", codes=list(codes))
+
+
 class CatalogTests(BaseTestCase):
     def setUp(self):
         super().setUp()
@@ -25,6 +30,7 @@ class CatalogTests(BaseTestCase):
         order = make_order(customer=make_customer())
         order.sale_status = "pending"; order.save()
         order.bikes.add(reserved)
+        listing()
 
         r = APIClient().get("/public/catalog/")
         self.assertEqual(r.status_code, 200)
@@ -41,6 +47,7 @@ class CatalogTests(BaseTestCase):
 
     def test_admin_sets_images_and_sees_missing(self):
         bike("C1"); bike("C2", color="ขาว")
+        listing()
         api = client_for(self.boss)
         self.assertEqual(api.get("/catalog/admin/").data["models"][0]["missing"], 2)
         self.assertEqual(api.post("/catalog/images/", {"brand": "Honda", "model": "PCX160", "color": "", "image_url": "http://x"}, format="json").status_code, 400)
@@ -107,9 +114,9 @@ class BrandFetchTests(BaseTestCase):
         Bike.objects.create(model_name="NMAX", model_code="X", chassi="Y2", color="แดง", brand="Yamaha", category="new", sale_price=84000)
         Bike.objects.create(model_name="PCX160", model_code="X", chassi="H2", color="แดง", brand="Honda", category="new", sale_price=90000)
         catalog._auto_tried.clear()
-        todo = catalog.pending_auto(catalog.build())
+        todo = catalog.pending_auto(catalog.build(listed_only=False))
         self.assertEqual(todo, [("Yamaha", "NMAX", ["แดง"])])
-        self.assertEqual(catalog.pending_auto(catalog.build()), [])  # ไม่ลองซ้ำใน 6 ชม.
+        self.assertEqual(catalog.pending_auto(catalog.build(listed_only=False)), [])  # ไม่ลองซ้ำใน 6 ชม.
         self.assertEqual(catalog.auto_fill_one(*todo[0]), ["", "แดง"])
         imgs = {k[2]: v for k, v in catalog.images().items()}
         self.assertIn("super-red/0.png", imgs["แดง"]["image_url"])
@@ -158,6 +165,7 @@ class SiteTests(BaseTestCase):
 
     def test_model_info_on_public_and_staff_forbidden(self):
         Bike.objects.create(model_name="PCX160 ABS", model_code="X", chassi="P1", color="ขาว", brand="Honda", category="new")
+        listing(name="PCX160 ABS")
         c = client_for(self.boss)
         c.post("/catalog/model-info/", {"brand": "Honda", "model": "pcx160  abs", "info": {"category": "scooter", "highlights": "- ABS\n\n- กุญแจรีโมต", "gallery": ["http://x", "https://y/1.jpg"]}}, format="json")
         m = APIClient().get("/public/catalog/").data["models"][0]
@@ -186,11 +194,14 @@ class ListedModelTests(BaseTestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.data["model"]["colors"], ["ขาว", "ดำ"])
         ms = self._models()
-        self.assertTrue(ms["PCX160"]["ready"])
+        self.assertNotIn("PCX160", ms)  # มีในสต็อกแต่ยังไม่ได้ลง = ไม่ขึ้นเว็บ
         self.assertFalse(ms["Scoopy"]["ready"])
         self.assertEqual([(c["name"], c["ready"]) for c in ms["Scoopy"]["colors"]], [("ขาว", False), ("ดำ", False)])
         self.assertNotIn("price", ms["Scoopy"]["colors"][0])
-        self.assertEqual(list(ms), ["PCX160", "Scoopy"])  # พร้อมส่งขึ้นก่อน
+        self.assertEqual(list(ms), ["Scoopy"])
+        listing()
+        self.assertEqual(list(self._models()), ["PCX160", "Scoopy"])  # พร้อมส่งขึ้นก่อน
+        self.assertTrue(self._models()["PCX160"]["ready"])
 
     def test_listed_color_on_stock_model_and_becomes_ready(self):
         self.inv.post("/catalog/listed-model/", {"brand": "Honda", "model": "pcx160", "colors": ["ขาว", "แดง-ดำ"]}, format="json")
@@ -210,7 +221,9 @@ class ListedModelTests(BaseTestCase):
         self.assertEqual(self.inv.post("/catalog/listed-model/", {"brand": "Honda", "model": "X", "colors": 5}, format="json").status_code, 400)
         no = client_for(make_user("no", "emp", permissions={"sale": True}))
         self.assertEqual(no.post("/catalog/listed-model/", {"brand": "Honda", "model": "X"}, format="json").status_code, 403)
-        self.assertTrue(client_for(make_user("boss", "adm")).get("/catalog/admin/").data["models"][0]["ready"])
+        adm = client_for(make_user("boss", "adm")).get("/catalog/admin/").data
+        self.assertEqual(adm["models"], [])
+        self.assertEqual(adm["unlisted"], [{"brand": "Honda", "name": "PCX160", "codes": ["WW160"], "count": 1, "colors": ["แดง-ดำ"]}])
 
     def test_match_stock_by_model_code_with_image(self):
         # ✅ พนักงานเพิ่มรุ่นเอง ชื่อต่างจากสต็อก แต่รหัสรุ่นตรง → รวมเป็นรุ่นเดียว พร้อมส่ง + ใช้ชื่อ/รูปที่เพิ่ม
@@ -225,3 +238,14 @@ class ListedModelTests(BaseTestCase):
         self.assertEqual(m["codes"], ["WW160", "X9"])
         self.assertEqual(self.inv.post("/catalog/listed-model/", {"brand": "Honda", "model": "Y", "image_url": "http://x"}, format="json").status_code, 400)
         self.assertEqual(self.inv.post("/catalog/listed-model/", {"brand": "Honda", "model": "Y", "codes": 3}, format="json").status_code, 400)
+
+    def test_reset_all_adm_only(self):
+        listing("Honda", "Scoopy", ["ขาว"])
+        self.inv.post("/catalog/images/", {"brand": "Honda", "model": "Scoopy", "color": "", "image_url": "https://img/s.png"}, format="json")
+        self.assertEqual(self.inv.post("/catalog/reset/", {"confirm": "ล้างทั้งหมด"}, format="json").status_code, 403)
+        boss = client_for(make_user("boss", "adm"))
+        self.assertEqual(boss.post("/catalog/reset/", {}, format="json").status_code, 400)
+        r = boss.post("/catalog/reset/", {"confirm": "ล้างทั้งหมด"}, format="json")
+        self.assertEqual((r.data["deleted"]["models"], r.data["deleted"]["images"]), (1, 1))
+        self.assertEqual(self._models(), {})
+        self.assertEqual([u["name"] for u in boss.get("/catalog/admin/").data["unlisted"]], ["PCX160"])

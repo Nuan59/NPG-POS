@@ -140,7 +140,8 @@ function ImageRow({ label, swatch, value, fallback, onSave, token }: {
 
 const BRANDS = ["Honda", "Yamaha", "GPX", "RYUKA", "Lambretta", "Vespa"];
 
-type Draft = { brand: string; name: string; codes: string; colors: string; image: string };
+type Draft = { brand: string; name: string; codes: string; colors: string; image: string; lock?: boolean };
+type Unlisted = { brand: string; name: string; codes: string[]; count: number; colors: string[] };
 const EMPTY: Draft = { brand: "Honda", name: "", codes: "", colors: "", image: "" };
 
 /** ✅ เพิ่มรุ่นเอง: ชื่อรุ่น รหัสรุ่น สี รูป → ถ้ารหัสรุ่นหรือชื่อรุ่นตรงกับรถในสต็อก เว็บขึ้น "พร้อมส่ง" ไม่ตรง = "สั่งจอง" */
@@ -165,16 +166,16 @@ function AddModel({ token, draft, onClose, onSaved }: { token: string; draft: Dr
 	};
 	return (
 		<div className="space-y-3 rounded-2xl bg-orange-50 p-4 ring-1 ring-orange-200">
-			<p className="font-bold text-orange-900">{draft?.name ? `แก้รุ่น ${draft.name}` : "เพิ่มรุ่นบนเว็บ"}</p>
+			<p className="font-bold text-orange-900">{draft?.lock ? `แก้รุ่น ${draft.name}` : "ลงรุ่นบนเว็บ"}</p>
 			<p className="text-sm text-orange-900/80">ถ้า <b>รหัสรุ่น</b> หรือ <b>ชื่อรุ่น</b> ตรงกับรถในสต็อก เว็บขึ้น <b className="text-emerald-700">พร้อมส่ง</b> ถ้าไม่มีในสต็อก ขึ้น <b className="text-amber-700">สั่งจอง</b></p>
 			<div className="grid gap-3 sm:grid-cols-[10rem_1fr_1fr]">
 				<label className="text-sm font-semibold">ยี่ห้อ
-					<select value={f.brand} onChange={set("brand")} disabled={!!draft?.name} className="mt-1 h-10 w-full rounded-lg border bg-white px-2 font-normal">
+					<select value={f.brand} onChange={set("brand")} disabled={!!draft?.lock} className="mt-1 h-10 w-full rounded-lg border bg-white px-2 font-normal">
 						{BRANDS.map((b) => <option key={b}>{b}</option>)}
 					</select>
 				</label>
 				<label className="text-sm font-semibold">ชื่อรุ่น (ที่จะขึ้นบนเว็บ)
-					<input value={f.name} onChange={set("name")} disabled={!!draft?.name} placeholder="เช่น PCX160, Scoopy" className="mt-1 h-10 w-full rounded-lg border bg-white px-3 font-normal" />
+					<input value={f.name} onChange={set("name")} disabled={!!draft?.lock} placeholder="เช่น PCX160, Scoopy" className="mt-1 h-10 w-full rounded-lg border bg-white px-3 font-normal" />
 				</label>
 				<label className="text-sm font-semibold">รหัสรุ่น (คั่นด้วย ,)
 					<input value={f.codes} onChange={set("codes")} placeholder="เช่น WW160, AFP110" className="mt-1 h-10 w-full rounded-lg border bg-white px-3 font-normal uppercase" />
@@ -209,6 +210,7 @@ export default function CatalogSettingsPage() {
 	const { loaded: permsLoaded, canAccess } = useEmployeePermissions();
 	const canEdit = isAdm || (permsLoaded && canAccess("inventory"));
 	const [models, setModels] = useState<Model[] | null>(null);
+	const [unlisted, setUnlisted] = useState<Unlisted[]>([]);
 	const [link, setLink] = useState("");
 
 	useEffect(() => setLink(`${window.location.origin}/catalog`), []);
@@ -218,6 +220,7 @@ export default function CatalogSettingsPage() {
 		const r = await fetch(`${API}/catalog/admin/`, { headers: { Authorization: `Bearer ${token}` } });
 		const d = await r.json().catch(() => null);
 		setModels(Array.isArray(d?.models) ? d.models : []);
+		setUnlisted(Array.isArray(d?.unlisted) ? d.unlisted : []);
 	}, [token, canEdit]);
 	useEffect(() => { load(); }, [load]);
 
@@ -253,6 +256,16 @@ export default function CatalogSettingsPage() {
 
 	const missing = (models || []).reduce((n, m) => n + m.missing, 0);
 	const [draft, setDraft] = useState<Draft | null | undefined>(undefined); // undefined = ปิดฟอร์ม
+	const resetAll = async () => {
+		if (prompt('ล้างแคตตาล็อกทั้งหมด: รุ่นที่ลงไว้ รูปรุ่น/สี และรายละเอียดรุ่น จะหายหมด (โปรโมชั่น/รูปหน้าร้านไม่หาย)\nพิมพ์ "ล้างทั้งหมด" เพื่อยืนยัน') !== "ล้างทั้งหมด") return;
+		const r = await fetch(`${API}/catalog/reset/`, {
+			method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+			body: JSON.stringify({ confirm: "ล้างทั้งหมด" }),
+		});
+		const d = await r.json().catch(() => null);
+		if (!r.ok) { toast.error(d?.error || "ล้างไม่สำเร็จ"); return; }
+		toast.success(`ล้างแล้ว: ${d.deleted.models} รุ่น · ${d.deleted.images} รูป`); load();
+	};
 	const removeListed = async (m: Model) => {
 		if (!confirm(`เอา ${m.brand} ${m.name} ที่เพิ่มเองออกจากเว็บ?${m.count ? " (รถที่มีในสต็อกยังขึ้นเว็บตามปกติ)" : ""}`)) return;
 		const r = await fetch(`${API}/catalog/listed-model/`, {
@@ -298,7 +311,27 @@ export default function CatalogSettingsPage() {
 						) : (
 							<AddModel token={token!} draft={draft} onClose={() => setDraft(undefined)} onSaved={load} />
 						)}
-						{models.length === 0 && <p className="rounded-xl bg-white p-6 text-slate-600">ยังไม่มีรถใหม่ในสต็อก</p>}
+						{/* ✅ โน้ต: มีในสต็อกแต่ยังไม่ได้ลงเว็บ */}
+						{unlisted.length > 0 && (
+							<div className="rounded-2xl bg-red-50 p-4 ring-1 ring-red-200">
+								<p className="font-bold text-red-800">มีในสต็อก แต่ยังไม่ได้ลงเว็บ {unlisted.length} รุ่น</p>
+								<p className="text-sm text-red-800/80">รุ่นพวกนี้ลูกค้ายังไม่เห็นบนเว็บ กด <b>ลงรุ่นนี้</b> แล้วใส่รูป</p>
+								<ul className="mt-3 divide-y divide-red-100 rounded-xl bg-white">
+									{unlisted.map((u) => (
+										<li key={u.brand + u.name} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+											<span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-white">{u.brand}</span>
+											<b>{u.name}</b>
+											<span className="text-slate-500">{u.codes.join(", ")} · {u.colors.join(", ")} · {u.count} คัน</span>
+											<Button size="sm" className="ml-auto bg-orange-500 text-white hover:bg-orange-600"
+												onClick={() => { setDraft({ brand: u.brand, name: u.name, codes: u.codes.join(", "), colors: u.colors.join(", "), image: "" }); document.getElementById("cat-scroll")?.scrollTo({ top: 0, behavior: "smooth" }); }}>
+												<Plus className="mr-1" size={14} /> ลงรุ่นนี้
+											</Button>
+										</li>
+									))}
+								</ul>
+							</div>
+						)}
+						{models.length === 0 && <p className="rounded-xl bg-white p-6 text-slate-600">ยังไม่ได้ลงรุ่นไหนบนเว็บ เว็บร้านจะยังไม่มีรถให้ลูกค้าดู</p>}
 						<p className="text-sm text-slate-600">
 							รูปแต่ละสี ถ้ายังไม่ใส่ จะใช้ <b>รูปกลางของรุ่น</b> แทน {missing > 0 && <span className="font-semibold text-red-600">· ยังขาดรูป {missing} สี</span>}
 						</p>
@@ -311,7 +344,7 @@ export default function CatalogSettingsPage() {
 										? <span className="text-xs text-slate-500">{m.codes.join(" · ")} · มีในสต็อก {m.count} คัน · <b className="text-emerald-700">พร้อมส่ง</b></span>
 										: <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">สั่งจอง (ไม่มีในสต็อก)</span>}
 									{m.listed && <>
-										<button type="button" onClick={() => { setDraft({ brand: m.brand, name: m.name, codes: m.codes.join(", "), colors: m.colors.map((c) => c.name).join(", "), image: m.base_image || "" }); document.getElementById("cat-scroll")?.scrollTo({ top: 0, behavior: "smooth" }); }} className="text-xs text-slate-700 underline">แก้รุ่น</button>
+										<button type="button" onClick={() => { setDraft({ brand: m.brand, name: m.name, codes: m.codes.join(", "), colors: m.colors.map((c) => c.name).join(", "), image: m.base_image || "", lock: true }); document.getElementById("cat-scroll")?.scrollTo({ top: 0, behavior: "smooth" }); }} className="text-xs text-slate-700 underline">แก้รุ่น</button>
 										<button type="button" onClick={() => removeListed(m)} className="text-xs text-red-600 underline">เอาออกจากเว็บ</button>
 									</>}
 									{m.missing > 0 && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-600">ขาดรูป {m.missing} สี</span>}
@@ -334,6 +367,11 @@ export default function CatalogSettingsPage() {
 							</div>
 						))}
 					</>
+				)}
+				{isAdm && models !== null && (
+					<div className="flex justify-end pt-4">
+						<button type="button" onClick={resetAll} className="text-xs text-red-600 underline">ล้างแคตตาล็อกทั้งหมด (adm)</button>
+					</div>
 				)}
 			</div>
 		</div>
