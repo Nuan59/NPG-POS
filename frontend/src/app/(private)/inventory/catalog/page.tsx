@@ -1,7 +1,8 @@
 "use client";
-// ✅ ตั้งค่าแคตตาล็อกหน้าร้าน: คัดลอกลิงก์ให้ลูกค้า + ใส่รูปแต่ละรุ่น/สี (adm)
+// ✅ ตั้งค่าแคตตาล็อกหน้าร้าน: คัดลอกลิงก์ให้ลูกค้า + ใส่รูปแต่ละรุ่น/สี (adm + พนักงานที่มีสิทธิ์ สินค้า)
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useEmployeePermissions } from "@/app/hooks/useEmployeePermissions";
 import { mediaUrl, uploadSiteImage } from "@/lib/siteMedia";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
@@ -141,17 +142,20 @@ export default function CatalogSettingsPage() {
 	const { data: session } = useSession();
 	const token = (session as any)?.user?.accessToken as string | undefined;
 	const isAdm = (session as any)?.user?.role === "adm";
+	// ✅ พนักงานที่มีสิทธิ์ สินค้า ใส่รูป/รายละเอียดรุ่นได้ (ตั้งค่าเว็บร้าน ยังเป็นของ adm)
+	const { loaded: permsLoaded, canAccess } = useEmployeePermissions();
+	const canEdit = isAdm || (permsLoaded && canAccess("inventory"));
 	const [models, setModels] = useState<Model[] | null>(null);
 	const [link, setLink] = useState("");
 
 	useEffect(() => setLink(`${window.location.origin}/catalog`), []);
 
 	const load = useCallback(async () => {
-		if (!token || !isAdm) return;
+		if (!token || !canEdit) return;
 		const r = await fetch(`${API}/catalog/admin/`, { headers: { Authorization: `Bearer ${token}` } });
 		const d = await r.json().catch(() => null);
 		setModels(Array.isArray(d?.models) ? d.models : []);
-	}, [token, isAdm]);
+	}, [token, canEdit]);
 	useEffect(() => { load(); }, [load]);
 
 	const save = (m: Model, color: string) => async (url: string) => {
@@ -191,7 +195,7 @@ export default function CatalogSettingsPage() {
 			<div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
 				<div className="rounded-2xl bg-gradient-to-r from-orange-500 to-orange-600 p-6 text-white shadow-xl">
 					<h1 className="text-3xl font-black">แคตตาล็อกหน้าร้าน</h1>
-					<p className="mt-1 opacity-90">ลิงก์ให้ลูกค้าดูรถใหม่ที่มีในร้าน ข้อมูลรุ่น สี และราคาขาย ดึงจากสต็อกให้เอง</p>
+					<p className="mt-1 opacity-90">ลิงก์ให้ลูกค้าดูรถใหม่ที่มีในร้าน รุ่นและสีดึงจากสต็อกให้เอง (เว็บไม่โชว์ราคา)</p>
 					<div className="mt-4 flex flex-wrap items-center gap-2">
 						<code className="rounded-lg bg-white/15 px-3 py-2 text-sm">{link}</code>
 						<Button className="bg-white font-bold text-orange-600 hover:bg-gray-100" onClick={() => { navigator.clipboard?.writeText(link); toast.success("คัดลอกลิงก์แล้ว"); }}>
@@ -200,14 +204,16 @@ export default function CatalogSettingsPage() {
 						<Button asChild variant="outline" className="border-white/30 bg-white/20 font-bold text-white hover:bg-white/30">
 							<a href="/catalog" target="_blank" rel="noreferrer"><ExternalLink className="mr-1" size={16} /> เปิดดู</a>
 						</Button>
-						<Button asChild variant="outline" className="border-white/30 bg-white/20 font-bold text-white hover:bg-white/30">
-							<Link href="/inventory/website"><Settings2 className="mr-1" size={16} /> ตั้งค่าเว็บร้าน</Link>
-						</Button>
+						{isAdm && (
+							<Button asChild variant="outline" className="border-white/30 bg-white/20 font-bold text-white hover:bg-white/30">
+								<Link href="/inventory/website"><Settings2 className="mr-1" size={16} /> ตั้งค่าเว็บร้าน</Link>
+							</Button>
+						)}
 					</div>
 				</div>
 
-				{!isAdm ? (
-					<p className="rounded-xl bg-white p-6 text-slate-600">ใส่รูปรถในแคตตาล็อกได้เฉพาะ adm</p>
+				{!canEdit ? (
+					<p className="rounded-xl bg-white p-6 text-slate-600">{permsLoaded ? "ต้องมีสิทธิ์ สินค้า ถึงจะใส่รูปรถได้ (ให้ adm เปิดสิทธิ์ที่หน้าพนักงาน)" : "กำลังโหลด..."}</p>
 				) : models === null ? (
 					<div className="grid place-items-center p-10 text-slate-400"><Loader2 className="animate-spin" /></div>
 				) : models.length === 0 ? (

@@ -17,6 +17,15 @@ def _is_adm(user):
     return str(getattr(user, "role", "") or "").lower() == "adm"
 
 
+def _can_catalog(user):
+    """✅ ใส่รูปรถ / รายละเอียดรุ่น: adm หรือพนักงานที่มีสิทธิ์ สินค้า (เจ้าของร้านให้พนักงานใส่รูปเอง)
+    ตั้งค่าเว็บร้าน (LINE โปรโมชั่น เรื่องร้าน) ยังเป็นของ adm คนเดียว"""
+    if _is_adm(user):
+        return True
+    from api.middleware.MenuPermissionMiddleware import has_menu
+    return str(getattr(user, "role", "") or "").lower() == "emp" and has_menu(getattr(user, "permissions", None), "inventory")
+
+
 @api_view(["GET"])
 @authentication_classes([])
 @permission_classes([AllowAny])
@@ -39,16 +48,16 @@ def public_catalog(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def catalog_admin(request):
-    if not _is_adm(request.user):
-        return Response({"error": "เฉพาะ adm"}, status=403)
+    if not _can_catalog(request.user):
+        return Response({"error": "ต้องมีสิทธิ์ สินค้า (ให้ adm เปิดสิทธิ์ที่หน้าพนักงาน)"}, status=403)
     return Response({"models": catalog.build(include_missing=True)})
 
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def catalog_set_image(request):
-    if not _is_adm(request.user):
-        return Response({"error": "เฉพาะ adm"}, status=403)
+    if not _can_catalog(request.user):
+        return Response({"error": "ต้องมีสิทธิ์ สินค้า (ให้ adm เปิดสิทธิ์ที่หน้าพนักงาน)"}, status=403)
     d = request.data
     brand, model = str(d.get("brand") or "").strip(), str(d.get("model") or "").strip()
     color = str(d.get("color") or "").strip()
@@ -70,8 +79,8 @@ def catalog_brand_fetch(request):
     adm: { brand, model, colors: [สีในสต็อก] } → หารูปจากเว็บแบรนด์ แล้วตั้งให้เลย
     (รูปกลาง = รูปแรกของรุ่น, สีที่จับคู่ได้ = รูปสีนั้น) สีที่ตั้งเองไว้แล้วไม่ทับ
     """
-    if not _is_adm(request.user):
-        return Response({"error": "เฉพาะ adm"}, status=403)
+    if not _can_catalog(request.user):
+        return Response({"error": "ต้องมีสิทธิ์ สินค้า (ให้ adm เปิดสิทธิ์ที่หน้าพนักงาน)"}, status=403)
     from api import brand_images
     d = request.data
     brand, model = str(d.get("brand") or "").strip(), str(d.get("model") or "").strip()
@@ -129,8 +138,8 @@ def site_settings(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def site_media_upload(request):
-    if not _is_adm(request.user):
-        return Response({"error": "เฉพาะ adm"}, status=403)
+    if not _can_catalog(request.user):
+        return Response({"error": "ต้องมีสิทธิ์ สินค้า (ให้ adm เปิดสิทธิ์ที่หน้าพนักงาน)"}, status=403)
     f = request.FILES.get("file")
     data = f.read(site.MAX_MEDIA_BYTES + 1) if f else b""
     media_id, err = site.add_media(data, request.user.username)
@@ -155,8 +164,8 @@ def public_media(request, media_id):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def catalog_model_info(request):
-    if not _is_adm(request.user):
-        return Response({"error": "เฉพาะ adm"}, status=403)
+    if not _can_catalog(request.user):
+        return Response({"error": "ต้องมีสิทธิ์ สินค้า (ให้ adm เปิดสิทธิ์ที่หน้าพนักงาน)"}, status=403)
     d = request.data if isinstance(request.data, dict) else {}
     brand, model = str(d.get("brand") or "").strip(), str(d.get("model") or "").strip()
     if not brand or not model:

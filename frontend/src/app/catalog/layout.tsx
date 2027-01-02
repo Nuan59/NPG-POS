@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Kanit } from "next/font/google";
 import "./catalog.css";
+import SlideIn from "./SlideIn";
 
 // ✅ ฟอนต์หัวข้อแบบเอียงหนา (สไตล์เดียวกับเว็บ EzyRide)
 const kanit = Kanit({ weight: ["400", "500", "600", "700", "800"], style: ["normal", "italic"], subsets: ["latin", "thai"], display: "swap", variable: "--font-moto" });
@@ -12,5 +13,5 @@ export const metadata: Metadata = {
 };
 
 export default function CatalogLayout({ children }: { children: React.ReactNode }) {
-	return <div className={`${kanit.variable} catalog-root`}>{children}</div>;
+	return <div className={`${kanit.variable} catalog-root`}><SlideIn />{children}</div>;
 }

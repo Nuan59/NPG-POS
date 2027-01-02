@@ -11,8 +11,13 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { getBikes } from "@/services/InventoryService";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/util/AuthOptions";
 
 export default async function InventoryDashboard() {
+  // ✅ ปุ่ม เว็บร้าน (ตั้งค่า LINE/โปรโมชั่น) เฉพาะ adm - แคตตาล็อก (ใส่รูป) พนักงานที่มีสิทธิ์สินค้าเข้าได้
+  const session = await getServerSession(authOptions);
+  const isAdm = (session as any)?.user?.role === "adm";
   let bikes: any[] = [];
 
   try {
@@ -59,12 +64,14 @@ export default async function InventoryDashboard() {
                   แคตตาล็อก
                 </Link>
               </Button>
-              <Button asChild variant="outline" className="bg-white/20 text-white border-white/30 hover:bg-white/30 backdrop-blur-sm font-bold">
-                <Link href="/inventory/website">
-                  <Globe className="mr-2 h-5 w-5" />
-                  เว็บร้าน
-                </Link>
-              </Button>
+              {isAdm && (
+                <Button asChild variant="outline" className="bg-white/20 text-white border-white/30 hover:bg-white/30 backdrop-blur-sm font-bold">
+                  <Link href="/inventory/website">
+                    <Globe className="mr-2 h-5 w-5" />
+                    เว็บร้าน
+                  </Link>
+                </Button>
+              )}
               <Button asChild variant="outline" className="bg-white/20 text-white border-white/30 hover:bg-white/30 backdrop-blur-sm font-bold">
                 <Link href="/inventory/import">
                   <Download className="mr-2 h-5 w-5" />

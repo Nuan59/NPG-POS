@@ -1,4 +1,5 @@
 // ✅ ส่วนของเว็บร้านที่ใช้ทุกหน้า: หัวเว็บ / ท้ายเว็บ / ปุ่มติดต่อลอย / บริการ / ขั้นตอนออกรถ / เกี่ยวกับร้าน / ติดต่อร้าน (ไม่มีราคา)
+import type { CSSProperties } from "react";
 import type { Shop, SiteSettings } from "./ui";
 import { mediaUrl } from "@/lib/siteMedia";
 
@@ -68,11 +69,11 @@ export function Services() {
 	return (
 		<section id="services" className="scroll-mt-28 bg-white py-16">
 			<div className="mx-auto max-w-6xl px-4">
-				<h2 className="cat-accent moto text-3xl">บริการของร้าน</h2>
-				<p className="mt-2 max-w-xl text-[15px] text-[var(--muted)]">ซื้อรถ ทำเรื่องไฟแนนซ์ ทะเบียน ไปจนถึงเช็กระยะ ทำได้ที่ร้านเดียว</p>
+				<h2 data-slide="" className="cat-accent moto text-3xl">บริการของร้าน</h2>
+				<p data-slide="" style={{ "--i": 1 } as CSSProperties} className="mt-2 max-w-xl text-[15px] text-[var(--muted)]">ซื้อรถ ทำเรื่องไฟแนนซ์ ทะเบียน ไปจนถึงเช็กระยะ ทำได้ที่ร้านเดียว</p>
 				<ul className="mt-8 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
-					{SERVICES.map((x) => (
-						<li key={x.t} className="flex gap-4">
+					{SERVICES.map((x, i) => (
+						<li key={x.t} data-slide={i % 2 ? "right" : ""} style={{ "--i": i % 3 } as CSSProperties} className="flex gap-4">
 							<span className="grid h-12 w-12 shrink-0 -skew-x-6 place-items-center rounded-xl bg-[var(--asphalt)] text-white">
 								<svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6 skew-x-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={x.icon} /></svg>
 							</span>
@@ -98,11 +99,11 @@ export function Steps({ phone }: { phone: string }) {
 	return (
 		<section id="steps" className="cat-glow scroll-mt-28 overflow-hidden py-16 text-white">
 			<div className="mx-auto max-w-6xl px-4">
-				<h2 className="cat-accent moto text-3xl">ขั้นตอนออกรถ</h2>
+				<h2 data-slide="" className="cat-accent moto text-3xl">ขั้นตอนออกรถ</h2>
 				<ol className="relative mt-10 grid gap-8 md:grid-cols-4 md:gap-6">
-					<span aria-hidden className="road-line absolute left-6 right-6 top-6 hidden h-1 md:block" />
+					<span aria-hidden data-slide="" className="road-line absolute left-6 right-6 top-6 hidden h-1 md:block" />
 					{steps.map(([t, d], i) => (
-						<li key={t} className="relative">
+						<li key={t} data-slide="" style={{ "--i": i + 1 } as CSSProperties} className="relative">
 							<span className="moto relative grid h-12 w-12 -skew-x-12 place-items-center rounded-lg bg-[var(--brand)] text-2xl shadow-lg">{i + 1}</span>
 							<p className="moto mt-4 text-xl">{t}</p>
 							<p className="mt-1 text-sm text-white/70">{d}</p>
@@ -123,19 +124,19 @@ export function About({ shop, site }: { shop: Shop; site?: SiteSettings }) {
 		<section id="about" className="scroll-mt-28 bg-white py-16">
 			<div className="mx-auto grid max-w-6xl gap-10 px-4 lg:grid-cols-[1fr_1.2fr]">
 				<div>
-					<h2 className="cat-accent moto text-3xl">เกี่ยวกับร้าน</h2>
+					<h2 data-slide="" className="cat-accent moto text-3xl">เกี่ยวกับร้าน</h2>
 					{years > 0 && (
-						<p className="mt-6 flex items-baseline gap-3">
+						<p data-slide="" style={{ "--i": 1 } as CSSProperties} className="mt-6 flex items-baseline gap-3">
 							<span className="moto text-7xl leading-none text-[var(--brand)]">{years}</span>
 							<span className="text-lg font-semibold">ปี ที่{shop.name}ดูแลลูกค้า<br /><span className="text-sm font-normal text-[var(--muted)]">เปิดร้านตั้งแต่ปี {Number(site.founded_year) + 543}</span></span>
 						</p>
 					)}
-					{site.about && <div className="mt-6 max-w-prose space-y-3 whitespace-pre-line text-[15px] leading-7 text-[#3b4250]">{site.about}</div>}
+					{site.about && <div data-slide="" style={{ "--i": 2 } as CSSProperties} className="mt-6 max-w-prose space-y-3 whitespace-pre-line text-[15px] leading-7 text-[#3b4250]">{site.about}</div>}
 				</div>
 				{!!pics.length && (
 					<ul className="grid auto-rows-[120px] grid-cols-3 gap-2 sm:auto-rows-[150px]">
 						{pics.map((p, i) => (
-							<li key={p.image + i} className={`group relative overflow-hidden rounded-xl bg-[var(--kerb)] ${i === 0 ? "col-span-2 row-span-2" : ""}`}>
+							<li key={p.image + i} data-slide="right" style={{ "--i": i } as CSSProperties} className={`group relative overflow-hidden rounded-xl bg-[var(--kerb)] ${i === 0 ? "col-span-2 row-span-2" : ""}`}>
 								{/* eslint-disable-next-line @next/next/no-img-element */}
 								<img src={mediaUrl(p.image)} alt={p.caption || shop.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
 								{p.caption && <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-2 pt-6 text-xs font-semibold text-white">{p.caption}</span>}
@@ -155,7 +156,8 @@ export function Contact({ shop, site }: { shop: Shop; site?: SiteSettings }) {
 		<section id="contact" className="scroll-mt-28 bg-[var(--paper)] py-16">
 			<div className="mx-auto grid max-w-6xl gap-8 px-4 md:grid-cols-[1fr_1.3fr]">
 				<div>
-					<h2 className="cat-accent moto text-3xl">ติดต่อร้าน</h2>
+					<h2 data-slide="" className="cat-accent moto text-3xl">ติดต่อร้าน</h2>
+					<div data-slide="" style={{ "--i": 1 } as CSSProperties}>
 					<p className="moto mt-6 text-2xl">{shop.name}</p>
 					{shop.address && <p className="mt-2 max-w-sm text-[15px] text-[var(--muted)]">{shop.address}</p>}
 					{!!hours.length && (
@@ -182,8 +184,9 @@ export function Contact({ shop, site }: { shop: Shop; site?: SiteSettings }) {
 							{site.tiktok_url && <a href={site.tiktok_url} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">TikTok ของร้าน</a>}
 						</p>
 					)}
+					</div>
 				</div>
-				<div className="overflow-hidden rounded-[24px] bg-white ring-1 ring-[var(--line)]">
+				<div data-slide="right" className="overflow-hidden rounded-[24px] bg-white ring-1 ring-[var(--line)]">
 					<iframe title="แผนที่ร้าน" src={`https://maps.google.com/maps?q=${q}&z=15&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade"
 						className="h-[320px] w-full border-0 md:h-full md:min-h-[360px]" />
 				</div>

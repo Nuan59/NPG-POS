@@ -1,7 +1,7 @@
 "use client";
 // ✅ เว็บร้าน หน้าแรก (สาธารณะ) - ไม่โชว์ราคาเด็ดขาด (เจ้าของร้านสั่ง)
 // โชว์รูม: เลือกรุ่นแล้วรถวิ่งเข้ากลางเวที ป้ายสีแขวน กดสี = แถบส้มเอียงกวาดเปลี่ยนรูป / คนที่ตั้งค่าลดการเคลื่อนไหวจะไม่มีแอนิเมชัน
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { mediaUrl } from "@/lib/siteMedia";
 import { About, Contact, FloatingContact, Services, SiteFooter, SiteHeader, Steps, tel } from "./Sections";
 import { BikeFallback, BikeImage, ColorTags, FALLBACK_SHOP, InStock, Stage, share, swatchBg, useStill, type CatalogData, type CatalogModel } from "./ui";
@@ -10,9 +10,76 @@ export type { CatalogData } from "./ui";
 
 const norm = (s: string) => s.toLowerCase().replace(/[\s\-_.]+/g, "");
 
+/** ✅ สไลด์รถหน้าแรก: เปลี่ยนคันเองทุก 5 วิ รถสไลด์เข้าจากขวา ชื่อรุ่นตัวใหญ่ด้านหลังสไลด์สวนทาง
+ *  ชี้เมาส์/แตะค้าง = หยุด / ปัดซ้ายขวาบนมือถือได้ / ตั้งลดการเคลื่อนไหว = ไม่เลื่อนเอง */
+function HeroSlider({ models, fallback }: { models: CatalogModel[]; fallback: string }) {
+	const slides = models.filter((m) => m.image).slice(0, 6);
+	const [at, setAt] = useState(0);
+	const [hold, setHold] = useState(false);
+	const still = useStill();
+	const touch = useRef<number | null>(null);
+	const n = slides.length;
+	useEffect(() => {
+		if (n < 2 || hold || still) return;
+		const t = setInterval(() => setAt((a) => (a + 1) % n), 5000);
+		return () => clearInterval(t);
+	}, [n, hold, still]);
+	if (!n) return <div className="h-full text-white/40"><BikeFallback brand={fallback} name="" /></div>;
+	const go = (d: number) => setAt((a) => (a + d + n) % n);
+	return (
+		<div className="relative h-full w-full" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}
+			onTouchStart={(e) => { touch.current = e.touches[0].clientX; setHold(true); }}
+			onTouchEnd={(e) => { const x = touch.current; touch.current = null; setHold(false); if (x === null) return; const dx = e.changedTouches[0].clientX - x; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); }}
+			aria-roledescription="สไลด์รถ">
+			<div className="absolute inset-0 overflow-hidden">
+			{slides.map((m, i) => {
+				const pos = i === at ? 0 : i === (at - 1 + n) % n ? -1 : 1;
+				return (
+					<a key={m.key} href={`/catalog/m/${m.slug}`} aria-hidden={i !== at} tabIndex={i === at ? 0 : -1}
+						className="absolute inset-0 block" style={{ pointerEvents: i === at ? "auto" : "none" }}>
+						{/* ชื่อรุ่นตัวใหญ่ด้านหลัง - สไลด์สวนทางกับรถ */}
+						<span aria-hidden className="hs-name moto pointer-events-none absolute inset-x-0 top-[6%] select-none whitespace-nowrap text-center text-[clamp(3rem,9vw,7rem)] leading-none text-white/[.07]"
+							style={{ transform: `translateX(${pos * -60}%)`, opacity: pos ? 0 : 1 }}>{m.name}</span>
+						<span className="hs-slide absolute inset-0 block" style={{ transform: `translateX(${pos * 110}%)`, opacity: pos ? 0 : 1 }}>
+							<BikeImage eager={i === 0} src={m.image} brand={m.brand} name={m.name} />
+						</span>
+						<span className="hs-name absolute bottom-0 left-0 rounded-md bg-black/35 px-3 py-1.5 text-sm font-semibold text-white backdrop-blur"
+							style={{ transform: `translateX(${pos * 120}%)`, opacity: pos ? 0 : 1, transitionDelay: pos ? "0s" : ".25s" }}>
+							{m.brand} <span className="moto text-base">{m.name}</span>
+						</span>
+					</a>
+				);
+			})}
+			</div>
+			{n > 1 && (
+				<div className="absolute -bottom-7 right-0 flex gap-1.5">
+					{slides.map((m, i) => (
+						<button key={m.key} type="button" aria-label={`ดู ${m.name}`} onClick={() => setAt(i)}
+							className={`h-1.5 rounded-full transition-all duration-500 ${i === at ? "w-7 bg-[var(--brand)]" : "w-3 bg-white/30 hover:bg-white/60"}`} />
+					))}
+				</div>
+			)}
+		</div>
+	);
+}
+
 function Promos({ promos }: { promos: NonNullable<CatalogData["site"]>["promos"] }) {
 	const ref = useRef<HTMLUListElement>(null);
 	const [at, setAt] = useState(0);
+	const [hold, setHold] = useState(false);
+	const still = useStill();
+	// ✅ ป้ายโปรโมชั่นสไลด์ไปเองทุก 6 วิ (ชี้/แตะค้าง = หยุด)
+	useEffect(() => {
+		if (promos.length < 2 || hold || still) return;
+		const t = setInterval(() => {
+			const row = ref.current;
+			if (!row) return;
+			const next = (Math.round(row.scrollLeft / Math.max(row.clientWidth, 1)) + 1) % promos.length;
+			const el = row.children[next] as HTMLElement | undefined;
+			if (el) row.scrollTo({ left: el.offsetLeft - row.offsetLeft, behavior: "smooth" });
+		}, 6000);
+		return () => clearInterval(t);
+	}, [promos.length, hold, still]);
 	if (!promos.length) return null;
 	const go = (i: number) => {
 		const row = ref.current;
@@ -20,10 +87,10 @@ function Promos({ promos }: { promos: NonNullable<CatalogData["site"]>["promos"]
 		if (row && el) row.scrollTo({ left: el.offsetLeft - row.offsetLeft, behavior: "smooth" });
 	};
 	return (
-		<section aria-label="โปรโมชั่น" className="mx-auto max-w-6xl px-4 pt-10">
-			<h2 className="cat-accent moto text-2xl">โปรโมชั่น</h2>
+		<section aria-label="โปรโมชั่น" className="mx-auto max-w-6xl px-4 pt-10" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onTouchStart={() => setHold(true)}>
+			<h2 data-slide="" className="cat-accent moto text-2xl">โปรโมชั่น</h2>
 			<ul ref={ref} onScroll={(e) => { const r = e.currentTarget; setAt(Math.round(r.scrollLeft / Math.max(r.clientWidth, 1))); }}
-				className="mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto rounded-[24px] [scrollbar-width:none]">
+				data-slide="right" className="mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto rounded-[24px] [scrollbar-width:none]">
 				{promos.map((p, i) => (
 					<li key={p.image + i} className="relative aspect-[16/9] w-full shrink-0 snap-start overflow-hidden rounded-[24px] bg-[var(--asphalt)] sm:aspect-[21/9]">
 						{/* eslint-disable-next-line @next/next/no-img-element */}
@@ -66,7 +133,6 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 		(!brand || m.brand === brand) && (!cat || m.info?.category === cat) && (!q || norm(`${m.brand}${m.name}${m.codes.join("")}`).includes(norm(q)))
 	), [all, brand, cat, q]);
 	const model: CatalogModel | undefined = models[Math.min(pick, Math.max(models.length - 1, 0))];
-	const hero = all.find((m) => m.image);
 
 	useEffect(() => { setPick(0); setTone(0); }, [brand, cat, q]);
 	// เลื่อนเฉพาะแถวรุ่นไปหาคันที่เลือก (ห้ามใช้ scrollIntoView - มันเลื่อนทั้งหน้าด้วย)
@@ -97,11 +163,10 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 						<span aria-hidden className="absolute inset-[8%] -skew-x-12 rounded-3xl bg-[#f26b1d]/15" />
 						<span aria-hidden className="absolute bottom-[8%] left-[10%] right-[10%] h-[7%] rounded-[50%] bg-black/40 blur-lg" />
 						<div className="roll-in relative h-full w-full">
-							{hero ? <BikeImage eager src={hero.image} brand={hero.brand} name={hero.name} /> : <div className="h-full text-white/40"><BikeFallback brand={shop.name} name="" /></div>}
+							<HeroSlider models={all} fallback={shop.name} />
 						</div>
 					</div>
 				</div>
-				<div className="cat-lanes" aria-hidden />
 			</section>
 
 			{/* แถบชื่อรุ่นวิ่ง */}
@@ -127,7 +192,7 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 				) : (
 					<>
 						<div id="new" className="scroll-mt-28 pt-12">
-							<h2 className="cat-accent moto text-3xl">โชว์รูม</h2>
+							<h2 data-slide="" className="cat-accent moto text-3xl">โชว์รูม</h2>
 							{/* ค้นหา + กรอง */}
 							<div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center">
 								<label className="relative md:w-72">
@@ -160,7 +225,7 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 								ไม่เจอรุ่นที่ค้นหาในร้านตอนนี้ <button type="button" className="font-semibold text-[var(--brand-strong)] underline" onClick={() => { setQ(""); setBrand(""); setCat(""); }}>ดูทุกรุ่น</button> หรือโทรถามร้าน {shop.phone}
 							</p>
 						) : (
-							<div className="mt-5 overflow-hidden rounded-[28px]" style={{ background: "radial-gradient(130% 90% at 50% 10%,#dedddb 0%,#d8d7d5 60%,#cfcdca 100%)" }}>
+							<div data-slide="right" className="mt-5 overflow-hidden rounded-[28px]" style={{ background: "radial-gradient(130% 90% at 50% 10%,#dedddb 0%,#d8d7d5 60%,#cfcdca 100%)" }}>
 								<div className="grid items-center gap-2 p-4 sm:p-8 md:grid-cols-[1.35fr_1fr]">
 									<div className="relative">
 										<Stage model={model} tone={tone} still={still} />
@@ -202,10 +267,10 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 
 						{/* ทุกรุ่น: กดแล้วไปหน้ารุ่น (ลิงก์แชร์ได้) */}
 						{!!models.length && <>
-							<h2 className="cat-accent moto mt-14 text-2xl">ทุกรุ่นในร้านตอนนี้</h2>
+							<h2 data-slide="" className="cat-accent moto mt-14 text-2xl">ทุกรุ่นในร้านตอนนี้</h2>
 							<ul className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-								{models.map((m) => (
-									<li key={m.key}>
+								{models.map((m, i) => (
+									<li key={`${m.key}|${brand}|${cat}|${q}`} data-slide="up" style={{ "--i": i % 4 } as CSSProperties}>
 										<a href={`/catalog/m/${m.slug}`} className="group block h-full overflow-hidden rounded-2xl bg-white ring-1 ring-[var(--line)] transition hover:shadow-xl hover:ring-[#1e2432]/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand)]">
 											<span className="relative block aspect-[4/3] bg-[var(--kerb)]">
 												<span className="absolute left-2 top-2 z-10 rounded bg-[var(--asphalt)] px-2 py-0.5 text-[11px] font-bold text-white">{m.brand}</span>
