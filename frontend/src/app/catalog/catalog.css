@@ -7,6 +7,10 @@
 .catalog-root .moto { font-family: var(--font-moto), sans-serif; font-style: italic; font-weight: 800; letter-spacing: -.01em; }
 .catalog-root .kicker { font-size: .78rem; font-weight: 600; letter-spacing: .12em; }
 .cat-glow { background: radial-gradient(620px 220px at 0% 0%, rgb(242 107 29 / .28), transparent 70%), radial-gradient(520px 200px at 100% 100%, rgb(242 107 29 / .12), transparent 70%), linear-gradient(180deg, var(--asphalt-2) 0%, var(--asphalt) 100%); }
+/* ฉากโชว์รูมหลังรถ (รูป /showroom.jpg) + เงาให้ตัวหนังสืออ่านง่าย */
+.showroom-bg { background: url(/showroom.jpg) center 62% / cover no-repeat; transform: scale(1.04); transform-origin: center top; will-change: transform; }
+.showroom-shade { background: linear-gradient(90deg, rgb(20 22 28 / .82) 0%, rgb(20 22 28 / .5) 38%, rgb(20 22 28 / 0) 66%), linear-gradient(0deg, rgb(20 22 28 / .55), transparent 30%); }
+@media (max-width: 767px) { .showroom-bg { background-position: 70% 70%; } .showroom-shade { background: linear-gradient(180deg, rgb(20 22 28 / .8) 0%, rgb(20 22 28 / .45) 45%, rgb(20 22 28 / 0) 68%, rgb(20 22 28 / .35) 100%); } }
 .cat-stripe { height: 4px; background: linear-gradient(90deg, var(--brand), var(--brand-soft) 50%, var(--brand)); }
 /* แถบเอียงสามเส้นหน้าหัวข้อ (เหมือนเส้นบนถนน) */
 .cat-accent { display: inline-flex; align-items: center; gap: .6rem; }
