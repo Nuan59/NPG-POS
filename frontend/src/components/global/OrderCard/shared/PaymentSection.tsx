@@ -1,6 +1,7 @@
 import React from "react";
 import { useFinanceNames } from "@/lib/finance";
 import { Input } from "@/components/ui/input";
+import MoneyInput from "./MoneyInput";
 import {
   Select,
   SelectTrigger,
@@ -109,7 +110,7 @@ export function SegButtons<T extends string>({
 
 const numCls = "w-36 h-9 text-right text-sm bg-white";
 
-/** ช่องกรอกตัวเลข (เว้นว่าง = 0) */
+/** ช่องกรอกเงิน (เว้นว่าง = 0) - พิมพ์จุลภาคได้ */
 const NumberInput = ({
   value,
   onChange,
@@ -120,16 +121,7 @@ const NumberInput = ({
   onChange: (v: number) => void;
   className?: string;
   placeholder?: string;
-}) => (
-  <Input
-    type="text"
-    inputMode="decimal"
-    value={numberToInput(value || 0)}
-    onChange={(e) => onChange(e.target.value.trim() === "" ? 0 : Number(e.target.value))}
-    className={className}
-    placeholder={placeholder}
-  />
-);
+}) => <MoneyInput value={value || 0} onChange={(n) => onChange(n)} className={className} placeholder={placeholder} />;
 
 // ================== FINANCE SECTION ==================
 
@@ -503,12 +495,9 @@ export const PaymentTypeSection: React.FC<PaymentTypeSectionProps> = ({
       {paymentType === "แบ่งจ่าย" && setSplitCash && (
         <div className="mt-2 px-2.5 py-1 rounded-xl bg-orange-50 border border-orange-200">
           <FormRow label="เงินสด">
-            <Input
-              type="text"
-              inputMode="decimal"
+            <MoneyInput
               value={splitCash}
-              onChange={(e) => setSplitCash(e.target.value.replace(/[^\d.]/g, ""))}
-              placeholder="0"
+              onChange={(_, t) => setSplitCash(t)}
               className="w-32 h-8 text-right text-sm bg-white"
             />
           </FormRow>

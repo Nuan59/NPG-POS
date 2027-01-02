@@ -10,6 +10,7 @@ interface ServiceOrderFooterProps {
   isSubmitting?: boolean;
   // ✅ ข้อความบอกว่ายังขาดอะไร
   hint?: string;
+  discount?: number;
 }
 
 /**
@@ -17,16 +18,18 @@ interface ServiceOrderFooterProps {
  * แสดงรายการ + ยอดรวม + ปุ่ม "บันทึกรายการ"
  * (รูปแบบการชำระย้ายไปอยู่ในส่วนเนื้อหาของการ์ดใน index.tsx แล้ว)
  */
-const ServiceOrderFooter = ({ items, onSubmit, isSubmitting = false, hint }: ServiceOrderFooterProps) => {
-  const total = calculateServiceItemsTotal(items);
+const ServiceOrderFooter = ({ items, onSubmit, isSubmitting = false, hint, discount = 0 }: ServiceOrderFooterProps) => {
+  const subtotal = calculateServiceItemsTotal(items);
+  const total = subtotal - (discount > 0 ? discount : 0);
   const lines = items
     .filter((i) => i.description.trim() !== "" && i.amount > 0)
     .map((i) => ({ label: i.description.trim(), amount: i.amount }));
+  if (discount > 0) lines.push({ label: "ส่วนลด", amount: -discount });
 
   return (
     <SummaryFooterShell
       lines={lines}
-      totalLabel="ยอดรวม"
+      totalLabel={discount > 0 ? "ยอดสุทธิ" : "ยอดรวม"}
       total={total}
       buttonLabel="บันทึกรายการ"
       onSubmit={onSubmit}

@@ -1,5 +1,6 @@
 import React from "react";
 import { Document, Page, Text, View, Image } from "@react-pdf/renderer";
+import { thaiShortDate } from "@/lib/thaiDate";
 import { IOrder } from "@/types/Order";
 import { styles } from "./Salereceiptstyles";
 import {
@@ -78,11 +79,6 @@ const ReceiptPage: React.FC<{
   );
   
   // Debug
-  console.log('=== Receipt Debug ===');
-  console.log('payment_method:', order.payment_method);
-  console.log('payment_type:', order.payment_type);
-  console.log('finance_provider:', order.finance_provider);
-  console.log('isFinance:', isFinance);
   
   // ✅ ถ้าเป็นไฟแนนซ์ใช้ down_payment, ถ้าเป็นเงินสดใช้ sale_price
   const salePrice = isFinance 
@@ -98,11 +94,12 @@ const ReceiptPage: React.FC<{
   const totalAmount = salePrice + additionalFeesTotal;
   const deposit = Number(order.deposit || 0);
   const discount = Number(order.discount || 0);
-  const afterDeposit = Math.max(0, totalAmount - deposit);
-
-  // ✅ ยอดเงินสุทธิ = รวมเงินทั้งหมด (รวมส่วนที่ลูกค้าจ่ายมัดจำไปแล้วด้วย) เท่ากับ "รวมเงิน" เป๊ะๆ
-  // ไม่ใช่ยอดที่ต้องจ่ายวันนี้ (ตัวนั้นดูจากแถว "หลังหักมัดจำ" แยกต่างหากอยู่แล้ว)
-  const netTotal = totalAmount;
+  // ✅ ส่วนลดมีเฉพาะเงินสด (ไฟแนนซ์หักในยอดจัดไปแล้ว)
+  const shownDiscount = isFinance ? 0 : discount;
+  // ✅ ยอดเงินสุทธิ = รวมเงิน - ส่วนลด (เจ้าของร้านกำหนด) - ยังรวมส่วนที่จ่ายมัดจำไปแล้ว
+  // ยอดที่ต้องจ่ายวันนี้ดูจากแถว "หลังหักมัดจำ"
+  const netTotal = Math.max(0, totalAmount - shownDiscount);
+  const afterDeposit = Math.max(0, netTotal - deposit);
 
   const totalInWords = numberToThaiText(netTotal);
   const isPayment = (method: string) => isPaymentMethod(method, order);
@@ -378,22 +375,22 @@ const ReceiptPage: React.FC<{
             <Text style={styles.summaryValue}>{fmt(totalAmount)}</Text>
           </View>
           <View style={styles.summaryRow}>
+            <Text style={styles.summaryLabel}>ส่วนลด</Text>
+            <Text style={styles.summaryValue}>{fmt(shownDiscount)}</Text>
+          </View>
+          <View style={{ borderTop: '1pt solid #000', marginTop: 2, paddingTop: 3, marginBottom: 2 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={{ textAlign: 'right', width: '60%', fontSize: 11, fontWeight: 'bold' }}>ยอดเงินสุทธิ</Text>
+              <Text style={{ textAlign: 'right', width: '40%', fontSize: 11, fontWeight: 'bold' }}>{fmt(netTotal)}</Text>
+            </View>
+          </View>
+          <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>มัดจำ{ZWJ}</Text>
             <Text style={styles.summaryValue}>{fmt(deposit)}</Text>
           </View>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>หลังหักมัดจำ{ZWJ}</Text>
             <Text style={styles.summaryValue}>{fmt(afterDeposit)}</Text>
-          </View>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>ส่วนลด</Text>
-            <Text style={styles.summaryValue}>{fmt(isFinance ? 0 : discount)}</Text>
-          </View>
-          <View style={{ borderTop: '1pt solid #000', marginTop: 2, paddingTop: 3 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={{ textAlign: 'right', width: '60%', fontSize: 11, fontWeight: 'bold' }}>ยอดเงินสุทธิ</Text>
-              <Text style={{ textAlign: 'right', width: '40%', fontSize: 11, fontWeight: 'bold' }}>{fmt(netTotal)}</Text>
-            </View>
           </View>
         </View>
       </View>
@@ -416,12 +413,12 @@ const ReceiptPage: React.FC<{
         <View style={styles.sigBox}>
           <Text style={styles.sigTitle}>ผู้รับสินค้า</Text>
           <View style={styles.sigLine}></View>
-          <Text style={styles.sigDate}>วันที่ ................................</Text>
+          <Text style={styles.sigDate}>วันที่ {thaiShortDate(order.sale_date || order.order_date)}</Text>
         </View>
         <View style={styles.sigBox}>
           <Text style={styles.sigTitle}>ผู้รับเงิน/ผู้ขาย</Text>
           <View style={styles.sigLine}></View>
-          <Text style={styles.sigDate}>วันที่ ................................</Text>
+          <Text style={styles.sigDate}>วันที่ {thaiShortDate(order.sale_date || order.order_date)}</Text>
         </View>
         <View style={styles.sigBox}>
           <Text style={styles.sigTitle}>ผู้มีอำ{ZWJ}นาจลงนาม</Text>

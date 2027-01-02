@@ -87,13 +87,15 @@ class ServiceViewSet(viewsets.ModelViewSet):
             return Response({'error': 'ประเภทงานไม่ถูกต้อง'}, status=status.HTTP_400_BAD_REQUEST)
         # ✅ ขายอะไหล่หน้าร้าน: ลูกค้า / รถ ไม่บังคับ (ลูกค้าเดินเข้ามาซื้อ)
         is_part_sale = transaction_type == 'ขายอะไหล่'
+        # ✅ อื่นๆ: ลูกค้าขาจรก็ออกได้ (ลูกค้า / รถ ไม่บังคับ) - เจ้าของร้านขอ
+        walk_in_ok = is_part_sale or transaction_type == 'อื่นๆ'
 
         customer = Customer.objects.filter(pk=data.get('customer')).first() if data.get('customer') else None
-        if not customer and not is_part_sale:
+        if not customer and not walk_in_ok:
             return Response({'error': 'กรุณาเลือกลูกค้า'}, status=status.HTTP_400_BAD_REQUEST)
 
         bike = Bike.objects.filter(pk=data.get('bike')).first() if data.get('bike') else None
-        if not bike and not is_part_sale:
+        if not bike and not walk_in_ok:
             return Response({'error': 'กรุณาเลือกรถ'}, status=status.HTTP_400_BAD_REQUEST)
 
         detail = (data.get('transaction_type_detail') or '').strip()
@@ -126,6 +128,19 @@ class ServiceViewSet(viewsets.ModelViewSet):
                 items.append({'description': desc, 'amount': amount})
         if not items or sum(i['amount'] for i in items) <= 0:
             return Response({'error': 'กรุณาเพิ่มอย่างน้อย 1 รายการ พร้อมระบุราคา'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # ✅ ส่วนลด: เก็บเป็นบรรทัดติดลบท้ายรายการ (ใบเสร็จโชว์ "ส่วนลด -xxx" / ยอดรวม = สุทธิหลังหักส่วนลด)
+        try:
+            discount = round(float(data.get('discount') or 0), 2)
+        except (TypeError, ValueError):
+            return Response({'error': 'ส่วนลดต้องเป็นตัวเลข'}, status=status.HTTP_400_BAD_REQUEST)
+        subtotal = sum(i['amount'] for i in items)
+        if discount < 0:
+            return Response({'error': 'ส่วนลดต้องไม่ติดลบ'}, status=status.HTTP_400_BAD_REQUEST)
+        if discount and discount >= subtotal:
+            return Response({'error': f'ส่วนลดต้องน้อยกว่ายอดรวม {subtotal:,.0f} บาท'}, status=status.HTTP_400_BAD_REQUEST)
+        if discount:
+            items.append({'description': 'ส่วนลด', 'amount': -discount, 'discount': True})
 
         mileage_raw = data.get('mileage')
         try:
@@ -167,6 +182,7 @@ class ServiceViewSet(viewsets.ModelViewSet):
         )
         receipts.record('service', record)  # ✅ ใบเสร็จชั่วคราว S-xxxxxxxx ลงทะเบียน
         activity.note(request, f"{label} S-{record.id:08d} · {who} · ยอด {total:,.0f} ฿"
+                               + (f" (ส่วนลด {discount:,.0f} ฿)" if discount else "")
                                + (" · อะไหล่: " + ", ".join(f"{i['description']} x{i['qty']:g}" for i in part_items) if part_items else ""))
 
         return Response(

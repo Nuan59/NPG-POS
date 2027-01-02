@@ -50,6 +50,7 @@ const PdiPage = async ({ params }: PdiPageParams) => {
     engineNumber: orderBike?.engine || "",
     model: orderBike?.model_name || "",
     color: orderBike?.color || "",
+    date: order.sale_date || "",
   };
 
   return (

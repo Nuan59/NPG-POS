@@ -16,6 +16,7 @@ interface ActionButtonsProps {
     engineNumber: string;
     model: string;
     color: string;
+  date?: string;
   };
 }
 
@@ -42,6 +43,7 @@ const ActionButtons = ({ data }: ActionButtonsProps) => {
             engineNumber={data.engineNumber}
             model={data.model}
             color={data.color}
+            date={data.date}
           />
         }
       >

@@ -98,6 +98,7 @@ export const useSaleOrderCheckout = ({
 
     const sell = parseSellPrice(sellPrice);
     if (sell <= 0) return "กรุณากรอกราคาขายก่อนชำระเงิน";
+    if (paymentMethod === "เงินสด" && (discount || 0) > sell) return "ส่วนลดต้องไม่เกินราคาขาย";
 
     if (paymentMethod !== "เงินสด" && paymentMethod !== "ไฟแนนซ์") {
       return "กรุณาเลือกประเภทการซื้อ (เงินสด/ไฟแนนซ์)";

@@ -30,6 +30,8 @@ interface UseServiceOrderCheckoutParams {
   splitCash: string;
 
   mileage: string;
+  /** ส่วนลด (บาท) - หักจากยอดรวม */
+  discount: number;
 }
 
 /**
@@ -53,6 +55,7 @@ export const useServiceOrderCheckout = ({
   checkNumber,
   splitCash,
   mileage,
+  discount,
 }: UseServiceOrderCheckoutParams) => {
   const router = useRouter();
   // ✅ กันกดซ้ำ - ref เช็คทันที + state ไว้ล็อกปุ่ม
@@ -60,20 +63,26 @@ export const useServiceOrderCheckout = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isPartSale = transactionType === "ขายอะไหล่";
+  // ✅ อื่นๆ: ลูกค้าขาจรก็ออกได้ ไม่ต้องเลือกลูกค้า/รถ
+  const walkInOk = isPartSale || transactionType === "อื่นๆ";
   // อะไหล่จากสต็อก ราคา 0 ได้ (เช่น แถม) แต่ต้องมีจำนวน / รายการพิมพ์เองต้องมีราคา
   const validItems = serviceItems.filter((item) =>
     item.partId ? (item.qty || 0) > 0 : item.description.trim() !== "" && item.amount > 0
   );
-  const itemsTotal = validItems.reduce((sum, i) => sum + i.amount, 0);
+  const subtotal = validItems.reduce((sum, i) => sum + i.amount, 0);
+  const disc = Math.max(0, discount || 0);
+  // ✅ ยอดที่ลูกค้าจ่ายจริง = รวม - ส่วนลด (ใช้ตรวจแบ่งจ่าย)
+  const itemsTotal = subtotal - disc;
   const splitCashNumber = toNumber(splitCash);
 
   /** ตรวจข้อมูลก่อนส่ง - คืนข้อความผิดพลาด หรือ "" ถ้าผ่าน */
   const validate = (): string => {
-    if (!orderCustomer && !isPartSale) return "กรุณาเลือกลูกค้าก่อนบันทึกรายการ";
-    if (!orderBike?.id && !isPartSale) return "กรุณาเลือกรถก่อนบันทึกรายการ";
+    if (!orderCustomer && !walkInOk) return "กรุณาเลือกลูกค้าก่อนบันทึกรายการ";
+    if (!orderBike?.id && !walkInOk) return "กรุณาเลือกรถก่อนบันทึกรายการ";
     if (isPartSale && !validItems.some((i) => i.partId)) return "กรุณาเลือกอะไหล่จากสต็อกอย่างน้อย 1 รายการ";
     if (transactionType === "อื่นๆ" && !otherTransactionDetail.trim()) return "กรุณาระบุรายละเอียดประเภทงาน";
-    if (validItems.length === 0 || itemsTotal <= 0) return "กรุณาเพิ่มอย่างน้อย 1 รายการ พร้อมระบุราคา";
+    if (validItems.length === 0 || subtotal <= 0) return "กรุณาเพิ่มอย่างน้อย 1 รายการ พร้อมระบุราคา";
+    if (disc > 0 && disc >= subtotal) return `ส่วนลดต้องน้อยกว่ายอดรวม ฿${subtotal.toLocaleString()}`;
 
     // ✅ ต้องเลือกรูปแบบการชำระ (ระบบส่งเงินสดใช้ค่านี้ตัดสินว่าต้องส่งเงินไหม)
     if (!paymentType) return "กรุณาเลือกรูปแบบการชำระ";
@@ -101,7 +110,8 @@ export const useServiceOrderCheckout = ({
 
     const payload = {
       customer: orderCustomer?.id ?? null,
-      bike: isPartSale ? null : orderBike.id,
+      bike: isPartSale ? null : orderBike?.id ?? null,
+      discount: disc,
       transaction_type: transactionType,
       transaction_type_detail: transactionType === "อื่นๆ" ? otherTransactionDetail.trim() : "",
       mileage: mileage.trim() !== "" ? toNumber(mileage) : null,
