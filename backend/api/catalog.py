@@ -162,6 +162,11 @@ def build(include_missing=False):
             row["base_image"] = base
             row["missing"] = sum(1 for c in colors if not c["image"])
         out.append(row)
+    from api import site
+    infos = site.model_infos()
+    for r in out:
+        r["slug"] = site.slug(r["brand"], r["name"])
+        r["info"] = infos.get((key(r["brand"])[:40], key(r["name"])[:200]), site.clean_model_info({}))
     out.sort(key=lambda r: (key(r["brand"]) != "honda", key(r["brand"]), r["price_from"] or 0, r["name"]))
     if not include_missing:
         # ✅ หน้าสาธารณะไม่โชว์ราคา (เจ้าของร้านสั่ง) - ตัดทิ้งตั้งแต่หลังบ้าน ไม่ส่งออกไปเลย

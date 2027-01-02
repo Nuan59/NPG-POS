@@ -1,20 +1,107 @@
 "use client";
 // ✅ ตั้งค่าแคตตาล็อกหน้าร้าน: คัดลอกลิงก์ให้ลูกค้า + ใส่รูปแต่ละรุ่น/สี (adm)
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { mediaUrl, uploadSiteImage } from "@/lib/siteMedia";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
-import { Copy, ExternalLink, ImageOff, Check, Loader2, Download, Search } from "lucide-react";
+import { Copy, ExternalLink, ImageOff, Check, Loader2, Download, Search, Upload, Settings2, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 type Color = { name: string; swatch: string[]; image: string; own_image: string; count: number; price: number | null };
-type Model = { key: string; brand: string; name: string; codes: string[]; count: number; base_image: string; missing: number; colors: Color[] };
+type Info = { category: string; highlights: string; tagline: string; gallery: string[]; video_url: string };
+type Model = { key: string; brand: string; name: string; codes: string[]; count: number; base_image: string; missing: number; colors: Color[]; slug: string; info: Info };
+const CATS: [string, string][] = [["", "- ไม่ระบุ -"], ["scooter", "สกู๊ตเตอร์ / ออโตเมติก"], ["family", "รถครอบครัว"], ["sport", "สปอร์ต / บิ๊กไบค์"], ["other", "อื่นๆ"]];
+
+/** ปุ่มอัปโหลดรูปจากเครื่อง (ย่อรูปให้เอง) */
+function PickImage({ token, onUrl, label = "อัปโหลด" }: { token: string; onUrl: (url: string) => void; label?: string }) {
+	const ref = useRef<HTMLInputElement>(null);
+	const [busy, setBusy] = useState(false);
+	return (
+		<>
+			<input ref={ref} type="file" accept="image/*" className="hidden" onChange={async (e) => {
+				const f = e.target.files?.[0]; e.target.value = "";
+				if (!f) return;
+				setBusy(true);
+				try { onUrl(await uploadSiteImage(f, token)); } catch (err: any) { toast.error(err?.message || "อัปโหลดไม่สำเร็จ"); }
+				setBusy(false);
+			}} />
+			<Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => ref.current?.click()}>
+				{busy ? <Loader2 className="animate-spin" size={14} /> : <Upload size={14} />} {label}
+			</Button>
+		</>
+	);
+}
+
+/** รายละเอียดรุ่นบนเว็บ: ประเภท คำโปรย จุดเด่น รูปเพิ่ม คลิป */
+function InfoEditor({ m, token, onSaved }: { m: Model; token: string; onSaved: () => void }) {
+	const [open, setOpen] = useState(false);
+	const [info, setInfo] = useState<Info>(m.info);
+	const [busy, setBusy] = useState(false);
+	useEffect(() => setInfo(m.info), [m.info]);
+	const dirty = JSON.stringify(info) !== JSON.stringify(m.info);
+	const filled = !!(m.info.category || m.info.highlights || m.info.tagline || m.info.gallery.length);
+	const save = async () => {
+		setBusy(true);
+		const r = await fetch(`${API}/catalog/model-info/`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ brand: m.brand, model: m.name, info }) });
+		setBusy(false);
+		if (!r.ok) { toast.error("บันทึกไม่สำเร็จ"); return; }
+		toast.success("บันทึกรายละเอียดรุ่นแล้ว"); onSaved();
+	};
+	return (
+		<div className="mt-3 rounded-xl bg-slate-50 ring-1 ring-slate-200">
+			<button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-semibold text-slate-700">
+				<Settings2 size={15} /> รายละเอียดบนเว็บ
+				{filled ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700">ใส่แล้ว</span> : <span className="text-[11px] font-normal text-slate-400">ยังไม่ได้ใส่ (ไม่ใส่ก็ได้)</span>}
+				<ChevronDown size={16} className={`ml-auto transition ${open ? "rotate-180" : ""}`} />
+			</button>
+			{open && (
+				<div className="space-y-3 border-t border-slate-200 p-3">
+					<div className="grid gap-3 sm:grid-cols-2">
+						<label className="block text-sm"><span className="font-medium text-slate-700">ประเภทรถ</span>
+							<select value={info.category} onChange={(e) => setInfo({ ...info, category: e.target.value })} className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-2">
+								{CATS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+							</select>
+						</label>
+						<label className="block text-sm"><span className="font-medium text-slate-700">คำโปรยสั้นๆ</span>
+							<input value={info.tagline} maxLength={120} onChange={(e) => setInfo({ ...info, tagline: e.target.value })} placeholder="เช่น ขี่ในเมืองคล่อง ประหยัดน้ำมัน" className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-2" />
+						</label>
+					</div>
+					<label className="block text-sm"><span className="font-medium text-slate-700">จุดเด่น</span> <span className="text-xs text-slate-500">บรรทัดละข้อ สูงสุด 8 ข้อ</span>
+						<textarea value={info.highlights} rows={4} onChange={(e) => setInfo({ ...info, highlights: e.target.value })} placeholder={"ระบบเบรก ABS\nกุญแจรีโมต\nช่องเก็บของใต้เบาะใหญ่"} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5" />
+					</label>
+					<div className="text-sm">
+						<span className="font-medium text-slate-700">รูปเพิ่มเติม</span> <span className="text-xs text-slate-500">มุมอื่นๆ รายละเอียด (สูงสุด 8 รูป)</span>
+						<div className="mt-1 flex flex-wrap items-center gap-2">
+							{info.gallery.map((u, i) => (
+								<span key={u + i} className="relative">
+									{/* eslint-disable-next-line @next/next/no-img-element */}
+									<img src={mediaUrl(u)} alt="" referrerPolicy="no-referrer" className="h-16 w-20 rounded-md border bg-white object-contain" />
+									<button type="button" aria-label="ลบรูป" onClick={() => setInfo({ ...info, gallery: info.gallery.filter((_, j) => j !== i) })} className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-red-600 text-xs text-white">×</button>
+								</span>
+							))}
+							{info.gallery.length < 8 && <PickImage token={token} label="เพิ่มรูป" onUrl={(u) => setInfo((p) => ({ ...p, gallery: [...p.gallery, u].slice(0, 8) }))} />}
+						</div>
+					</div>
+					<label className="block text-sm"><span className="font-medium text-slate-700">คลิป YouTube</span> <span className="text-xs text-slate-500">ไม่ใส่ก็ได้</span>
+						<input value={info.video_url} onChange={(e) => setInfo({ ...info, video_url: e.target.value })} placeholder="https://www.youtube.com/watch?v=..." className="mt-1 h-10 w-full rounded-md border border-slate-300 bg-white px-2" />
+					</label>
+					<div className="flex items-center gap-2">
+						<a href={`/catalog/m/${m.slug}`} target="_blank" rel="noreferrer" className="text-sm text-orange-600 underline">ดูหน้ารุ่นนี้บนเว็บ</a>
+						<Button size="sm" className="ml-auto" disabled={!dirty || busy} onClick={save}>{busy ? <Loader2 className="animate-spin" size={14} /> : <Check size={14} />} บันทึกรายละเอียด</Button>
+					</div>
+				</div>
+			)}
+		</div>
+	);
+}
 
 const swatchBg = (s: string[]) => (s.length > 1 ? `linear-gradient(135deg, ${s[0]} 50%, ${s[1]} 50%)` : s[0]);
 
-function ImageRow({ label, swatch, value, fallback, onSave }: {
-	label: string; swatch?: string[]; value: string; fallback?: string; onSave: (url: string) => Promise<void>;
+function ImageRow({ label, swatch, value, fallback, onSave, token }: {
+	label: string; swatch?: string[]; value: string; fallback?: string; onSave: (url: string) => Promise<void>; token: string;
 }) {
 	const [url, setUrl] = useState(value);
 	const [busy, setBusy] = useState(false);
@@ -25,7 +112,7 @@ function ImageRow({ label, swatch, value, fallback, onSave }: {
 			<div className="h-14 w-20 shrink-0 overflow-hidden rounded-lg border bg-slate-50">
 				{shown ? (
 					// eslint-disable-next-line @next/next/no-img-element
-					<img src={shown} alt="" referrerPolicy="no-referrer" className={`h-full w-full object-contain ${!url ? "opacity-40" : ""}`} />
+					<img src={mediaUrl(shown)} alt="" referrerPolicy="no-referrer" className={`h-full w-full object-contain ${!url ? "opacity-40" : ""}`} />
 				) : (
 					<div className="grid h-full place-items-center text-slate-300"><ImageOff size={18} /></div>
 				)}
@@ -40,6 +127,7 @@ function ImageRow({ label, swatch, value, fallback, onSave }: {
 				<div className="mt-1 flex gap-2">
 					<input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="วางลิงก์รูป https://..."
 						className="h-9 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-800" />
+					<PickImage token={token} onUrl={async (u) => { setUrl(u); setBusy(true); await onSave(u); setBusy(false); }} />
 					<Button size="sm" disabled={busy || url === value} onClick={async () => { setBusy(true); await onSave(url.trim()); setBusy(false); }}>
 						{busy ? <Loader2 className="animate-spin" size={14} /> : <Check size={14} />} บันทึก
 					</Button>
@@ -112,6 +200,9 @@ export default function CatalogSettingsPage() {
 						<Button asChild variant="outline" className="border-white/30 bg-white/20 font-bold text-white hover:bg-white/30">
 							<a href="/catalog" target="_blank" rel="noreferrer"><ExternalLink className="mr-1" size={16} /> เปิดดู</a>
 						</Button>
+						<Button asChild variant="outline" className="border-white/30 bg-white/20 font-bold text-white hover:bg-white/30">
+							<Link href="/inventory/website"><Settings2 className="mr-1" size={16} /> ตั้งค่าเว็บร้าน</Link>
+						</Button>
 					</div>
 				</div>
 
@@ -143,11 +234,12 @@ export default function CatalogSettingsPage() {
 									</Button>
 								</div>
 								<div className="mt-2 divide-y">
-									<ImageRow label="รูปกลางของรุ่น" value={m.base_image} onSave={save(m, "")} />
+									<ImageRow token={token!} label="รูปกลางของรุ่น" value={m.base_image} onSave={save(m, "")} />
 									{m.colors.map((c) => (
-										<ImageRow key={c.name} label={`สี${c.name} (${c.count} คัน)`} swatch={c.swatch} value={c.own_image} fallback={m.base_image} onSave={save(m, c.name)} />
+										<ImageRow token={token!} key={c.name} label={`สี${c.name} (${c.count} คัน)`} swatch={c.swatch} value={c.own_image} fallback={m.base_image} onSave={save(m, c.name)} />
 									))}
 								</div>
+								<InfoEditor m={m} token={token!} onSaved={load} />
 							</div>
 						))}
 					</>

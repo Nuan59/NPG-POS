@@ -109,6 +109,9 @@ ACTIONS = [
     (r"^/work-hours/?$", "POST|PUT|PATCH", "ตั้งเวลาทำงาน"),
     (r"^/catalog/images/?$", "POST", "ตั้งรูปแคตตาล็อก"),
     (r"^/catalog/brand-fetch/?$", "POST", "ดึงรูปจากเว็บแบรนด์"),
+    (r"^/catalog/model-info/?$", "POST", "แก้รายละเอียดรุ่นบนเว็บ"),
+    (r"^/site/settings/?$", "POST", "แก้ตั้งค่าเว็บร้าน"),
+    (r"^/site/media/?$", "POST", "อัปโหลดรูปเว็บร้าน"),
     (r"^/dev/", "GET|POST", "เครื่องมือผู้ดูแลระบบ (dev)"),
 ]
 _ACTIONS = [(re.compile(p), set(m.split("|")), label) for p, m, label in ACTIONS]

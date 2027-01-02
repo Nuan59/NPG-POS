@@ -6,7 +6,7 @@ import {
   Recycle,
   Plus,
   Download,
-  BookOpen,
+  BookOpen, Globe,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -41,12 +41,12 @@ export default async function InventoryDashboard() {
       <div className="max-w-7xl mx-auto p-6 space-y-8">
         {/* Header Section */}
         <div className="bg-gradient-to-r from-orange-500 to-orange-600 rounded-2xl shadow-xl p-8 text-white">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h1 className="text-4xl font-black mb-2">สินค้าทั้งหมด</h1>
               <p className="text-lg opacity-90">จัดการและดูรายการสินค้าในระบบ</p>
             </div>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <Button asChild className="bg-white text-orange-600 hover:bg-gray-100 font-bold shadow-lg">
                 <Link href="/inventory/add">
                   <Plus className="mr-2 h-5 w-5" />
@@ -57,6 +57,12 @@ export default async function InventoryDashboard() {
                 <Link href="/inventory/catalog">
                   <BookOpen className="mr-2 h-5 w-5" />
                   แคตตาล็อก
+                </Link>
+              </Button>
+              <Button asChild variant="outline" className="bg-white/20 text-white border-white/30 hover:bg-white/30 backdrop-blur-sm font-bold">
+                <Link href="/inventory/website">
+                  <Globe className="mr-2 h-5 w-5" />
+                  เว็บร้าน
                 </Link>
               </Button>
               <Button asChild variant="outline" className="bg-white/20 text-white border-white/30 hover:bg-white/30 backdrop-blur-sm font-bold">

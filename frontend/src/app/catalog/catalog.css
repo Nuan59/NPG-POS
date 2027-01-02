@@ -38,9 +38,11 @@
 /* ปุ่มโทรลอย: เด้งเข้า แล้วมีวงกระเพื่อม */
 @keyframes call-pop { from { transform: scale(0) rotate(-30deg); } to { transform: none; } }
 @keyframes call-ring { 0% { box-shadow: 0 0 0 0 rgb(242 107 29 / .55); } 100% { box-shadow: 0 0 0 18px rgb(242 107 29 / 0); } }
-.call-pop { animation: call-pop .5s .8s cubic-bezier(.3,1.5,.5,1) both, call-ring 1.8s 1.5s ease-out infinite; }
+.call-pop { animation: call-pop .5s .8s cubic-bezier(.3,1.5,.5,1) both; }
+.call-ring { animation: call-pop .5s .8s cubic-bezier(.3,1.5,.5,1) both, call-ring 1.8s 1.5s ease-out infinite; }
+.catalog-root a:focus-visible, .catalog-root button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 html:has(.catalog-root) { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {
 	html:has(.catalog-root) { scroll-behavior: auto; }
-	.hero-in, .hero-in-2, .hero-in-3, .marquee, .reveal, .wipe-bar, .wipe-in, .roll-in, .tag-swing, .cat-lanes, .road-line, .call-pop { animation: none !important; }
+	.hero-in, .hero-in-2, .hero-in-3, .marquee, .reveal, .wipe-bar, .wipe-in, .roll-in, .tag-swing, .cat-lanes, .road-line, .call-pop, .call-ring { animation: none !important; }
 }
