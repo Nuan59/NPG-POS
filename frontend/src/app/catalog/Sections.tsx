@@ -32,7 +32,7 @@ export function SiteHeader({ shop, site, home = true }: { shop: Shop; site?: Sit
 			<div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
 				<a href="/catalog" className="flex items-center gap-3 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand)]">
 					{/* eslint-disable-next-line @next/next/no-img-element */}
-					<img src="/logo.png" alt={shop.name} className="h-9 w-auto rounded bg-white px-1.5 py-0.5" />
+					<img src="/logo-web.png" alt={shop.name} className="h-10 w-auto" />
 					<span className="moto hidden text-lg lg:block">{shop.name}</span>
 				</a>
 				<nav aria-label="เมนูเว็บ" className="ml-auto hidden items-center gap-1 text-sm font-semibold md:flex">
