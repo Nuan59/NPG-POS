@@ -173,3 +173,34 @@ def catalog_model_info(request):
     info = site.save_model_info(brand, model, d.get("info"), request.user.username)
     activity.note(request, f"แก้รายละเอียดรุ่นบนเว็บ {brand} {model}")
     return Response({"ok": True, "info": info})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def catalog_listed_model(request):
+    """✅ เพิ่ม/แก้/ลบ รุ่นสั่งจอง (ไม่มีในสต็อก) {brand, model, colors: [..] หรือ "แดง, ดำ", delete?: true}"""
+    if not _can_catalog(request.user):
+        return Response({"error": "ต้องมีสิทธิ์ สินค้า (ให้ adm เปิดสิทธิ์ที่หน้าพนักงาน)"}, status=403)
+    d = request.data if isinstance(request.data, dict) else {}
+    brand, model = str(d.get("brand") or "").strip(), str(d.get("model") or "").strip()
+    if not brand or not model:
+        return Response({"error": "กรุณาระบุยี่ห้อและรุ่น"}, status=400)
+    if len(brand) > 40 or len(model) > 200:
+        return Response({"error": "ชื่อยี่ห้อหรือรุ่นยาวเกินไป"}, status=400)
+    if d.get("delete"):
+        n = site.delete_listed_model(brand, model)
+        if n:
+            activity.note(request, f"เอารุ่นที่เพิ่มเองออกจากเว็บ {brand} {model}")
+        return Response({"ok": True, "deleted": n})
+    colors, codes, image = d.get("colors"), d.get("codes"), d.get("image_url")
+    if colors is not None and not isinstance(colors, (list, str)):
+        return Response({"error": "สีต้องเป็นรายการ"}, status=400)
+    if codes is not None and not isinstance(codes, (list, str)):
+        return Response({"error": "รหัสรุ่นต้องเป็นรายการ"}, status=400)
+    if image and not (isinstance(image, str) and (image.startswith("https://") or re.fullmatch(r"/public/media/\d+/", image))):
+        return Response({"error": "ลิงก์รูปต้องขึ้นต้นด้วย https://"}, status=400)
+    saved = site.save_listed_model(brand, model, colors or [], request.user.username, codes=codes or [])
+    if image:
+        catalog.set_image(saved["brand"], saved["name"], "", image, user=request.user.username)
+    activity.note(request, f"เพิ่มรุ่นบนเว็บ {saved['brand']} {saved['name']} รหัส: {', '.join(saved['codes']) or '-'} สี: {', '.join(saved['colors']) or '-'}")
+    return Response({"ok": True, "model": saved})

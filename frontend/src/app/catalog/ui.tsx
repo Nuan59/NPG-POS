@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { mediaUrl } from "@/lib/siteMedia";
 
-export type CatalogColor = { name: string; swatch: string[]; image: string };
+/** ready: มีในสต็อก = พร้อมส่ง / false = ต้องสั่งจอง (ไม่ส่งมา = ถือว่าพร้อมส่ง) */
+export type CatalogColor = { name: string; swatch: string[]; image: string; ready?: boolean };
 export type ModelInfo = { category: string; highlights: string; tagline: string; gallery: string[]; video_url: string };
-export type CatalogModel = { key: string; slug: string; brand: string; name: string; codes: string[]; image: string; colors: CatalogColor[]; info: ModelInfo };
+export type CatalogModel = { key: string; slug: string; brand: string; name: string; codes: string[]; image: string; colors: CatalogColor[]; info: ModelInfo; ready?: boolean };
+export const isReady = (x?: { ready?: boolean }) => x?.ready !== false;
 export type SiteSettings = {
 	tagline: string; intro: string; about: string; founded_year: string; hours: string;
 	line_url: string; line_id: string; facebook_url: string; tiktok_url: string;
@@ -97,15 +99,16 @@ export function ColorTags({ model, tone, onPick }: { model: CatalogModel; tone: 
 	const col = model.colors[tone];
 	return (
 		<>
-			<p className="mt-5 text-sm font-semibold">สีที่มีในร้าน{col ? `: ${col.name}` : ""}</p>
+			<p className="mt-5 text-sm font-semibold">สี{col ? `: ${col.name}` : ""}{col && !isReady(col) && <span className="ml-1 font-normal text-amber-700">(สั่งจอง)</span>}</p>
 			<div className="mt-2 flex flex-wrap gap-3">
 				{model.colors.map((c, i) => (
 					<button key={c.name} type="button" onClick={() => onPick(i)} aria-pressed={i === tone} title={c.name}
 						className={`tag-swing flex flex-col items-center gap-1 rounded-lg px-1 pb-1 text-[11px] font-semibold ${i === tone ? "text-[var(--asphalt)]" : "text-[var(--muted)]"}`}
 						style={{ animationDelay: `${i * 70}ms` }}>
 						<span aria-hidden className="h-3 w-px bg-[#1e2432]/40" />
-						<span className={`block h-9 w-9 rounded-full ring-2 transition ${i === tone ? "scale-110 ring-[var(--brand)]" : "ring-white"}`} style={{ background: swatchBg(c.swatch) }} />
+						<span className={`relative block h-9 w-9 rounded-full ring-2 transition ${i === tone ? "scale-110 ring-[var(--brand)]" : "ring-white"} ${isReady(c) ? "" : "opacity-60"}`} style={{ background: swatchBg(c.swatch) }} />
 						<span className="max-w-[5.5rem] truncate">{c.name}</span>
+						<span className={`rounded px-1 text-[10px] leading-4 ${isReady(c) ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{isReady(c) ? "พร้อมส่ง" : "สั่งจอง"}</span>
 					</button>
 				))}
 			</div>
@@ -113,12 +116,26 @@ export function ColorTags({ model, tone, onPick }: { model: CatalogModel; tone: 
 	);
 }
 
-export function InStock() {
-	return (
+/** ✅ สถานะรุ่น/สีที่เลือก: พร้อมส่ง (มีในสต็อก) / สั่งจอง (ไม่มีในสต็อก) */
+export function InStock({ model, color }: { model?: CatalogModel; color?: CatalogColor }) {
+	const ready = isReady(model) && isReady(color);
+	if (ready) return (
 		<p className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--asphalt)] px-3 py-1 text-xs font-semibold text-white">
 			<span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" /> มีรถพร้อมส่งในร้าน
 		</p>
 	);
+	return (
+		<p className="mt-4 inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-300">
+			<span className="h-2 w-2 rounded-full bg-amber-500" /> {isReady(model) ? "สีนี้ต้องสั่งจอง" : "รุ่นนี้สั่งจองได้"} · โทรถามวันรถเข้า
+		</p>
+	);
+}
+
+/** ป้ายเล็กบนการ์ดรุ่น */
+export function StatusTag({ model, className = "" }: { model: CatalogModel; className?: string }) {
+	return isReady(model)
+		? <span className={`rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white ${className}`}>พร้อมส่ง</span>
+		: <span className={`rounded bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-[#3b2a00] ${className}`}>สั่งจอง</span>;
 }
 
 export function share(title: string) {

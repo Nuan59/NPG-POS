@@ -3,7 +3,7 @@
 import { useState, type CSSProperties } from "react";
 import { mediaUrl } from "@/lib/siteMedia";
 import { Contact, FloatingContact, LineIcon, PhoneIcon, SiteFooter, SiteHeader, tel } from "../../Sections";
-import { BikeImage, ColorTags, FALLBACK_SHOP, InStock, Stage, share, swatchBg, useStill, type CatalogData } from "../../ui";
+import { BikeImage, ColorTags, FALLBACK_SHOP, InStock, isReady, Stage, share, swatchBg, useStill, type CatalogData } from "../../ui";
 
 /** ลิงก์ YouTube → ลิงก์ฝัง (youtube-nocookie) / ลิงก์อื่นไม่ฝัง */
 function youtubeEmbed(u: string): string {
@@ -59,11 +59,11 @@ export default function ModelPage({ data, slug }: { data: CatalogData | null; sl
 							<h1 className="moto mt-1 text-5xl leading-[1.05] sm:text-6xl">{model.name}</h1>
 							{info.tagline && <p className="mt-3 max-w-sm text-base text-[#3b4250]">{info.tagline}</p>}
 							{!!model.codes.length && <p className="mt-2 text-xs text-[var(--muted)]">รหัสรุ่น {model.codes.join(", ")}</p>}
-							<InStock />
+							<InStock model={model} color={model.colors[tone]} />
 							<ColorTags model={model} tone={tone} onPick={setTone} />
 							<div className="mt-6 grid gap-2 sm:flex sm:flex-wrap">
 								<a href={tel(shop.phone)} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[var(--brand)] px-5 text-lg font-semibold text-white hover:bg-[var(--brand-strong)]">
-									<PhoneIcon className="h-5 w-5" /> โทรถามราคา
+									<PhoneIcon className="h-5 w-5" /> {isReady(model) ? "โทรถามราคา" : "โทรจองรุ่นนี้"}
 								</a>
 								{site?.line_url && (
 									<a href={site.line_url} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[#06c755] px-5 font-semibold text-white">
