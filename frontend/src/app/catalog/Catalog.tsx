@@ -132,6 +132,17 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 	const [tone, setTone] = useState(0);
 	const still = useStill();
 	const rowRef = useRef<HTMLUListElement>(null);
+	const sceneRef = useRef<HTMLDivElement>(null);
+	// ✅ parallax: ฉากหลังเลื่อนช้ากว่าหน้า (ปิดเมื่อผู้ใช้ตั้งลดการเคลื่อนไหว)
+	useEffect(() => {
+		const el = sceneRef.current;
+		if (!el || still) return;
+		let raf = 0;
+		const on = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const y = Math.min(window.scrollY, 900); el.style.transform = `translate3d(0, ${y * 0.35}px, 0) scale(${1.04 + y * 0.00008})`; }); };
+		on();
+		window.addEventListener("scroll", on, { passive: true });
+		return () => { cancelAnimationFrame(raf); window.removeEventListener("scroll", on); };
+	}, [still]);
 
 	const shop = data?.shop || FALLBACK_SHOP;
 	const site = data?.site;
@@ -159,7 +170,10 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 
 			{/* hero */}
 			<section className="cat-glow relative overflow-hidden text-white">
-				<div className="mx-auto grid max-w-6xl items-center gap-6 px-4 pb-10 pt-10 sm:pt-14 md:grid-cols-[1.05fr_1fr]">
+				{/* ฉากโชว์รูม: ผนังส้ม พื้นเงา - เลื่อนจอแล้วฉากขยับช้ากว่ารถ */}
+				<div aria-hidden ref={sceneRef} className="showroom-bg absolute inset-0" />
+				<div aria-hidden className="showroom-shade absolute inset-0" />
+				<div className="relative mx-auto grid max-w-6xl items-center gap-6 px-4 pb-10 pt-10 sm:pt-14 md:grid-cols-[1.05fr_1fr]">
 					<div>
 						<p className="hero-in text-sm font-semibold text-[var(--brand-soft)]">{shop.name} ร้องกวาง แพร่</p>
 						<h1 className="moto hero-in-2 mt-3 max-w-[14ch] text-[2.6rem] leading-[1.05] sm:text-6xl">{site?.tagline || "รถใหม่ป้ายแดง พร้อมออกจากร้าน"}</h1>
@@ -170,7 +184,6 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 						</div>
 					</div>
 					<div className="relative mx-auto aspect-[4/3] w-full max-w-[340px] md:max-w-[520px]">
-						<span aria-hidden className="absolute inset-[8%] -skew-x-12 rounded-3xl bg-[#f26b1d]/15" />
 						<span aria-hidden className="absolute bottom-[8%] left-[10%] right-[10%] h-[7%] rounded-[50%] bg-black/40 blur-lg" />
 						<div className="roll-in relative h-full w-full">
 							<HeroSlider models={all} fallback={shop.name} />
