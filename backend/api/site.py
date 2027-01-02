@@ -182,6 +182,25 @@ def _mk(brand, model):
     return key(brand)[:40], key(model)[:200]
 
 
+# สเปกรุ่น: ช่องตายตัว (พนักงานกรอกเฉพาะที่รู้ ช่องว่าง = ไม่โชว์บนเว็บ)
+SPEC_FIELDS = [
+    ("engine_cc", "ขนาดเครื่องยนต์"), ("engine", "แบบเครื่องยนต์"), ("gear", "ระบบเกียร์"),
+    ("brake", "ระบบเบรก"), ("front_tire", "ล้อ/ยางหน้า"), ("rear_tire", "ล้อ/ยางหลัง"),
+    ("fuel", "น้ำมันที่ใช้"), ("tank", "ความจุถังน้ำมัน"), ("start", "ระบบสตาร์ท"),
+    ("seat_height", "ความสูงเบาะ"), ("weight", "น้ำหนักรถ"), ("other", "อื่นๆ"),
+]
+
+
+def clean_specs(d):
+    d = d if isinstance(d, dict) else {}
+    out = {}
+    for k, _ in SPEC_FIELDS:
+        v = " ".join(str(d.get(k) or "").split())[:120]
+        if v:
+            out[k] = v
+    return out
+
+
 def clean_model_info(d):
     d = d if isinstance(d, dict) else {}
     cat = str(d.get("category") or "").strip()
@@ -192,6 +211,7 @@ def clean_model_info(d):
         "tagline": str(d.get("tagline") or "").strip()[:120],
         "gallery": [u for u in (_clean_url(x) for x in (d.get("gallery") or [])[:8]) if u],
         "video_url": _clean_url(d.get("video_url")),
+        "specs": clean_specs(d.get("specs")),
     }
 
 

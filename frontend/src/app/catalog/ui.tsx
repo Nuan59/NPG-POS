@@ -5,7 +5,19 @@ import { mediaUrl } from "@/lib/siteMedia";
 
 /** ready: มีในสต็อก = พร้อมส่ง / false = ต้องสั่งจอง (ไม่ส่งมา = ถือว่าพร้อมส่ง) */
 export type CatalogColor = { name: string; swatch: string[]; image: string; ready?: boolean };
-export type ModelInfo = { category: string; highlights: string; tagline: string; gallery: string[]; video_url: string };
+export type ModelInfo = { category: string; highlights: string; tagline: string; gallery: string[]; video_url: string; specs?: Record<string, string> };
+/** ช่องสเปก (ตรงกับ backend site.SPEC_FIELDS) */
+export const SPEC_FIELDS: [string, string][] = [
+	["engine_cc", "ขนาดเครื่องยนต์"], ["engine", "แบบเครื่องยนต์"], ["gear", "ระบบเกียร์"],
+	["brake", "ระบบเบรก"], ["front_tire", "ล้อ/ยางหน้า"], ["rear_tire", "ล้อ/ยางหลัง"],
+	["fuel", "น้ำมันที่ใช้"], ["tank", "ความจุถังน้ำมัน"], ["start", "ระบบสตาร์ท"],
+	["seat_height", "ความสูงเบาะ"], ["weight", "น้ำหนักรถ"], ["other", "อื่นๆ"],
+];
+export const SPEC_HINTS: Record<string, string> = {
+	engine_cc: "เช่น 125 ซีซี", engine: "เช่น 4 จังหวะ สูบเดียว หัวฉีด", gear: "เช่น อัตโนมัติ CVT", brake: "เช่น หน้าดิสก์ ABS / หลังดั้ม",
+	front_tire: "เช่น 100/80-14", rear_tire: "เช่น 120/70-14", fuel: "เช่น แก๊สโซฮอล์ 91, 95, E20", tank: "เช่น 8.1 ลิตร",
+	start: "เช่น สตาร์ทมือ", seat_height: "เช่น 764 มม.", weight: "เช่น 130 กก.", other: "เช่น กุญแจรีโมต",
+};
 export type CatalogModel = { key: string; slug: string; brand: string; name: string; codes: string[]; image: string; colors: CatalogColor[]; info: ModelInfo; ready?: boolean };
 export const isReady = (x?: { ready?: boolean }) => x?.ready !== false;
 export type SiteSettings = {
@@ -73,8 +85,8 @@ export function Stage({ model, tone, still }: { model: CatalogModel; tone: numbe
 	}, [want]);
 	const src = (m: CatalogModel, t: number) => m.colors[t]?.image || m.image;
 	return (
-		<div className="relative aspect-[4/3] w-full">
-			<span aria-hidden className="absolute inset-x-[12%] bottom-[7%] h-[8%] rounded-[50%] bg-black/25 blur-lg" />
+		<div className="stage-glass relative aspect-[4/3] w-full overflow-hidden rounded-[20px]">
+			<span aria-hidden className="absolute inset-x-[16%] bottom-[8%] h-[6%] rounded-[50%] bg-black/30 blur-md" />
 			<div key={shown.id} className="absolute inset-0 roll-in">
 				<BikeImage eager src={src(shown.model, shown.tone)} brand={shown.model.brand} name={shown.model.name} />
 			</div>

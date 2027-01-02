@@ -11,6 +11,8 @@
 .showroom-bg { background: url(/showroom.jpg) center 62% / cover no-repeat; transform: scale(1.04); transform-origin: center top; will-change: transform; }
 .showroom-shade { background: linear-gradient(90deg, rgb(20 22 28 / .82) 0%, rgb(20 22 28 / .5) 38%, rgb(20 22 28 / 0) 66%), linear-gradient(0deg, rgb(20 22 28 / .55), transparent 30%); }
 @media (max-width: 767px) { .showroom-bg { background-position: 70% 70%; } .showroom-shade { background: linear-gradient(180deg, rgb(20 22 28 / .8) 0%, rgb(20 22 28 / .45) 45%, rgb(20 22 28 / 0) 68%, rgb(20 22 28 / .35) 100%); } }
+/* เวทีโชว์รถ: โชว์รูมกระจก รถยืนบนแท่นขาวขอบส้ม (ขนาด/ตำแหน่งคำนวณให้แท่นอยู่ใต้ล้อในกรอบ 4:3) */
+.stage-glass { background: #eef0f1 url(/showroom-glass.jpg) 50% 15% / 180% auto no-repeat; }
 .cat-stripe { height: 4px; background: linear-gradient(90deg, var(--brand), var(--brand-soft) 50%, var(--brand)); }
 /* แถบเอียงสามเส้นหน้าหัวข้อ (เหมือนเส้นบนถนน) */
 .cat-accent { display: inline-flex; align-items: center; gap: .6rem; }
