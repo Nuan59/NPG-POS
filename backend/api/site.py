@@ -19,12 +19,15 @@ MEDIA_TYPES = ("image/jpeg", "image/png", "image/webp")
 CATEGORIES = [("scooter", "สกู๊ตเตอร์ / ออโตเมติก"), ("family", "รถครอบครัว"), ("sport", "สปอร์ต / บิ๊กไบค์"), ("other", "อื่นๆ")]
 
 # ค่าเริ่มต้น (ยังไม่ได้ตั้ง) - ห้ามเดาข้อมูลร้านที่ไม่รู้ ปล่อยว่างไว้ หน้าเว็บจะซ่อนส่วนที่ว่าง
+DEFAULT_HOURS = "จันทร์–เสาร์ 8:00–17:15\nอาทิตย์ 8:00–17:00\nอาทิตย์สุดท้ายของเดือน เปิดครึ่งวัน"
+
 DEFAULTS = {
     "tagline": "รถใหม่ป้ายแดง พร้อมออกจากร้าน",
     "intro": "ดูรุ่นและสีของรถที่มีอยู่ในร้านตอนนี้ อัปเดตตามสต็อกจริงทุกวัน ราคาและโปรโมชั่น โทรถามร้านได้เลย",
     "about": "",
     "founded_year": "",
-    "hours": "",
+    # เวลาเปิดร้านจริง (เจ้าของร้านแจ้ง 2 ม.ค. 70) - adm แก้ได้ที่ สินค้า → เว็บร้าน
+    "hours": DEFAULT_HOURS,
     "line_url": "",
     "line_id": "",
     "facebook_url": "",
@@ -107,7 +110,11 @@ def get_settings():
             saved = json.loads(row[0] or "{}")
         except ValueError:
             saved = {}
-    return {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS}}
+    merged = {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS}}
+    # ✅ เคยบันทึกหน้าตั้งค่าตอนช่องเวลายังว่าง → ใช้เวลาเปิดร้านจริงแทน (หน้าเว็บไม่ขึ้นว่าง)
+    if not merged.get("hours"):
+        merged["hours"] = DEFAULT_HOURS
+    return merged
 
 
 def save_settings(data, user=""):

@@ -116,6 +116,14 @@ class SiteTests(BaseTestCase):
         super().setUp()
         self.boss = make_user("boss", "adm")
 
+    def test_default_hours_when_empty(self):
+        from api import site
+        self.assertIn("อาทิตย์สุดท้ายของเดือน เปิดครึ่งวัน", site.get_settings()["hours"])
+        site.save_settings({"hours": ""}, "boss")
+        self.assertEqual(site.get_settings()["hours"], site.DEFAULT_HOURS)
+        site.save_settings({"hours": "ทุกวัน 9:00-18:00"}, "boss")
+        self.assertEqual(site.get_settings()["hours"], "ทุกวัน 9:00-18:00")
+
     def test_settings_saved_cleaned_and_public(self):
         c = client_for(self.boss)
         r = c.post("/site/settings/", {"hours": "ทุกวัน 8:00-17:30", "line_url": "javascript:alert(1)", "founded_year": "abcd",
