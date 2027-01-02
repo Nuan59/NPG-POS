@@ -52,9 +52,16 @@ class CatalogTests(BaseTestCase):
         pub = APIClient().get("/public/catalog/").data["models"][0]
         self.assertEqual(pub["image"], "https://img/base.png")
 
-    def test_only_adm_manages(self):
-        self.assertEqual(client_for(self.staff).get("/catalog/admin/").status_code, 403)
-        self.assertEqual(client_for(self.staff).post("/catalog/images/", {"brand": "Honda", "model": "X", "image_url": "https://a"}, format="json").status_code, 403)
+    def test_staff_with_inventory_permission_manages_images(self):
+        # ✅ พนักงานที่มีสิทธิ์ สินค้า ใส่รูปได้ / ไม่มีสิทธิ์ = 403 / ตั้งค่าเว็บร้าน ยังเป็นของ adm
+        ok = client_for(make_user("inv", "emp", permissions={"inventory": True}))
+        self.assertEqual(ok.get("/catalog/admin/").status_code, 200)
+        self.assertEqual(ok.post("/catalog/images/", {"brand": "Honda", "model": "X", "image_url": "https://a"}, format="json").status_code, 200)
+        self.assertEqual(ok.post("/site/settings/", {"hours": "x"}, format="json").status_code, 403)
+        self.assertEqual(ok.get("/site/settings/").status_code, 403)
+        no = client_for(make_user("noinv", "emp", permissions={"sale": True}))
+        self.assertEqual(no.get("/catalog/admin/").status_code, 403)
+        self.assertEqual(no.post("/catalog/images/", {"brand": "Honda", "model": "X", "image_url": "https://a"}, format="json").status_code, 403)
 
 
 YAMAHA_LIST = '<a href="/commuter/nmax-2025/overview"></a><a href="/commuter/nmax-2026/overview"></a><a href="/commuter/grand-filano-hybrid-special-edition-2026/overview"></a>'
@@ -92,7 +99,7 @@ class BrandFetchTests(BaseTestCase):
         c = client_for(self.boss)
         r = c.post("/catalog/brand-fetch/", {"brand": "Honda", "model": "PCX160"}, format="json")
         self.assertFalse(r.data["ok"]); self.assertIn("ฮอนด้า", r.data["message"])
-        r = client_for(make_user("s1", "emp")).post("/catalog/brand-fetch/", {"brand": "Yamaha", "model": "NMAX"}, format="json")
+        r = client_for(make_user("s1", "emp", permissions={"sale": True})).post("/catalog/brand-fetch/", {"brand": "Yamaha", "model": "NMAX"}, format="json")
         self.assertEqual(r.status_code, 403)
 
     def test_auto_fill_only_missing_yamaha(self):
@@ -156,6 +163,9 @@ class SiteTests(BaseTestCase):
         m = APIClient().get("/public/catalog/").data["models"][0]
         self.assertEqual(m["slug"], "honda-pcx160-abs")
         self.assertEqual((m["info"]["category"], m["info"]["highlights"], m["info"]["gallery"]), ("scooter", "ABS\nกุญแจรีโมต", ["https://y/1.jpg"]))
-        staff = client_for(make_user("s1", "emp"))
-        for url in ("/site/settings/", "/catalog/model-info/"):
+        staff = client_for(make_user("s1", "emp", permissions={"sale": True}))
+        for url in ("/site/settings/", "/catalog/model-info/", "/site/media/"):
             self.assertEqual(staff.post(url, {}, format="json").status_code, 403)
+        inv = client_for(make_user("s2", "emp", permissions={"inventory": True}))
+        self.assertEqual(inv.post("/catalog/model-info/", {"brand": "Honda", "model": "PCX160 ABS", "info": {"tagline": "ทดสอบ"}}, format="json").status_code, 200)
+        self.assertEqual(inv.post("/site/settings/", {}, format="json").status_code, 403)

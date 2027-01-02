@@ -1,6 +1,6 @@
 "use client";
 // ✅ หน้ารุ่น: เวทีเปลี่ยนสี + จุดเด่น + รูปเพิ่ม + คลิป + รุ่นอื่นในร้าน (ไม่มีราคา)
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { mediaUrl } from "@/lib/siteMedia";
 import { Contact, FloatingContact, LineIcon, PhoneIcon, SiteFooter, SiteHeader, tel } from "../../Sections";
 import { BikeImage, ColorTags, FALLBACK_SHOP, InStock, Stage, share, swatchBg, useStill, type CatalogData } from "../../ui";
@@ -81,10 +81,10 @@ export default function ModelPage({ data, slug }: { data: CatalogData | null; sl
 					<div className="mt-12 grid gap-10 lg:grid-cols-[1fr_1.4fr]">
 						{highlights.length > 0 && (
 							<section>
-								<h2 className="cat-accent moto text-2xl">จุดเด่นของรุ่นนี้</h2>
+								<h2 data-slide="" className="cat-accent moto text-2xl">จุดเด่นของรุ่นนี้</h2>
 								<ul className="mt-5 space-y-3">
-									{highlights.map((h) => (
-										<li key={h} className="flex gap-3 text-[15px]">
+									{highlights.map((h, i) => (
+										<li key={h} data-slide="" style={{ "--i": i + 1 } as CSSProperties} className="flex gap-3 text-[15px]">
 											<span aria-hidden className="mt-1.5 h-3 w-5 shrink-0 -skew-x-12 rounded-sm bg-[var(--brand)]" />
 											<span>{h}</span>
 										</li>
@@ -94,7 +94,7 @@ export default function ModelPage({ data, slug }: { data: CatalogData | null; sl
 						)}
 						{(info.gallery.length > 0 || video) && (
 							<section className={highlights.length ? "" : "lg:col-span-2"}>
-								<h2 className="cat-accent moto text-2xl">รูปและคลิป</h2>
+								<h2 data-slide="" className="cat-accent moto text-2xl">รูปและคลิป</h2>
 								{video && (
 									<div className="mt-5 aspect-video overflow-hidden rounded-2xl bg-black">
 										<iframe src={video} title={`คลิป ${model.brand} ${model.name}`} loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="h-full w-full border-0" />
@@ -119,10 +119,10 @@ export default function ModelPage({ data, slug }: { data: CatalogData | null; sl
 
 				{others.length > 0 && (
 					<section className="mt-14">
-						<h2 className="cat-accent moto text-2xl">รุ่นอื่นในร้าน</h2>
+						<h2 data-slide="" className="cat-accent moto text-2xl">รุ่นอื่นในร้าน</h2>
 						<ul className="mt-5 flex snap-x gap-3 overflow-x-auto pb-2 [scrollbar-width:none]">
-							{others.map((m) => (
-								<li key={m.slug} className="w-[46vw] max-w-[220px] shrink-0 snap-start">
+							{others.map((m, i) => (
+								<li key={m.slug} data-slide="right" style={{ "--i": i } as CSSProperties} className="w-[46vw] max-w-[220px] shrink-0 snap-start">
 									<a href={`/catalog/m/${m.slug}`} className="group block overflow-hidden rounded-2xl bg-white ring-1 ring-[var(--line)] hover:shadow-lg">
 										<span className="block aspect-[4/3] bg-[var(--kerb)] p-3"><BikeImage src={m.image} brand={m.brand} name={m.name} /></span>
 										<span className="block p-3">
