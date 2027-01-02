@@ -239,13 +239,15 @@ class ListedModelTests(BaseTestCase):
         self.assertEqual(self.inv.post("/catalog/listed-model/", {"brand": "Honda", "model": "Y", "image_url": "http://x"}, format="json").status_code, 400)
         self.assertEqual(self.inv.post("/catalog/listed-model/", {"brand": "Honda", "model": "Y", "codes": 3}, format="json").status_code, 400)
 
-    def test_reset_all_adm_only(self):
+    def test_clear_migration_only_touches_web_catalog(self):
+        # ✅ migration ล้างแคตตาล็อกเว็บ: ลบเฉพาะรุ่น/รูป/รายละเอียดบนเว็บ สต็อกใน POS ไม่หาย
+        import importlib
+        from django.db import connection
         listing("Honda", "Scoopy", ["ขาว"])
         self.inv.post("/catalog/images/", {"brand": "Honda", "model": "Scoopy", "color": "", "image_url": "https://img/s.png"}, format="json")
-        self.assertEqual(self.inv.post("/catalog/reset/", {"confirm": "ล้างทั้งหมด"}, format="json").status_code, 403)
-        boss = client_for(make_user("boss", "adm"))
-        self.assertEqual(boss.post("/catalog/reset/", {}, format="json").status_code, 400)
-        r = boss.post("/catalog/reset/", {"confirm": "ล้างทั้งหมด"}, format="json")
-        self.assertEqual((r.data["deleted"]["models"], r.data["deleted"]["images"]), (1, 1))
+        mig = importlib.import_module("api.migrations.0023_clear_web_catalog")
+        from types import SimpleNamespace
+        mig.clear(None, SimpleNamespace(connection=connection))
         self.assertEqual(self._models(), {})
-        self.assertEqual([u["name"] for u in boss.get("/catalog/admin/").data["unlisted"]], ["PCX160"])
+        self.assertEqual(Bike.objects.count(), 1)
+        self.assertEqual([u["name"] for u in client_for(make_user("boss", "adm")).get("/catalog/admin/").data["unlisted"]], ["PCX160"])

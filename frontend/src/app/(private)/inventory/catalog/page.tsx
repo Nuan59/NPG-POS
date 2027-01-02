@@ -256,16 +256,6 @@ export default function CatalogSettingsPage() {
 
 	const missing = (models || []).reduce((n, m) => n + m.missing, 0);
 	const [draft, setDraft] = useState<Draft | null | undefined>(undefined); // undefined = ปิดฟอร์ม
-	const resetAll = async () => {
-		if (prompt('ล้างแคตตาล็อกทั้งหมด: รุ่นที่ลงไว้ รูปรุ่น/สี และรายละเอียดรุ่น จะหายหมด (โปรโมชั่น/รูปหน้าร้านไม่หาย)\nพิมพ์ "ล้างทั้งหมด" เพื่อยืนยัน') !== "ล้างทั้งหมด") return;
-		const r = await fetch(`${API}/catalog/reset/`, {
-			method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-			body: JSON.stringify({ confirm: "ล้างทั้งหมด" }),
-		});
-		const d = await r.json().catch(() => null);
-		if (!r.ok) { toast.error(d?.error || "ล้างไม่สำเร็จ"); return; }
-		toast.success(`ล้างแล้ว: ${d.deleted.models} รุ่น · ${d.deleted.images} รูป`); load();
-	};
 	const removeListed = async (m: Model) => {
 		if (!confirm(`เอา ${m.brand} ${m.name} ที่เพิ่มเองออกจากเว็บ?${m.count ? " (รถที่มีในสต็อกยังขึ้นเว็บตามปกติ)" : ""}`)) return;
 		const r = await fetch(`${API}/catalog/listed-model/`, {
@@ -368,12 +358,7 @@ export default function CatalogSettingsPage() {
 						))}
 					</>
 				)}
-				{isAdm && models !== null && (
-					<div className="flex justify-end pt-4">
-						<button type="button" onClick={resetAll} className="text-xs text-red-600 underline">ล้างแคตตาล็อกทั้งหมด (adm)</button>
-					</div>
-				)}
-			</div>
+						</div>
 		</div>
 	);
 }

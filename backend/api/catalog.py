@@ -87,19 +87,6 @@ def images():
         return {(key(b), m, col): {"image_url": u, "source_url": s} for b, m, col, u, s in c.fetchall()}
 
 
-def reset_all():
-    """✅ ล้างแคตตาล็อกทั้งหมด (รูปรุ่น/สี รายละเอียดรุ่น รุ่นที่ลงไว้) ให้พนักงานลงใหม่ - ไม่แตะโปรโมชั่น/รูปหน้าร้าน/ไฟล์ที่อัปโหลด"""
-    from api import site
-    ensure_tables(); site.ensure_tables()
-    n = {}
-    with connection.cursor() as c:
-        for name, t in (("images", TABLE), ("infos", "catalog_model_info"), ("models", "catalog_listed_models")):
-            c.execute(f"SELECT COUNT(*) FROM {t}")
-            n[name] = c.fetchone()[0]
-            c.execute(f"DELETE FROM {t}")
-    return n
-
-
 def set_image(brand, model, color, image_url, source_url="", user=""):
     ensure_tables()
     b, m, col = str(brand or "").strip()[:40], key(model)[:200], key(color)[:100]

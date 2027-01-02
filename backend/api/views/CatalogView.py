@@ -54,18 +54,6 @@ def catalog_admin(request):
     return Response({"models": listed, "unlisted": unlisted})
 
 
-@api_view(["POST"])
-@permission_classes([IsAuthenticated])
-def catalog_reset(request):
-    """✅ adm เท่านั้น: ล้างแคตตาล็อกทั้งหมด {confirm: "ล้างทั้งหมด"}"""
-    if not _is_adm(request.user):
-        return Response({"error": "เฉพาะ adm"}, status=403)
-    if (request.data or {}).get("confirm") != "ล้างทั้งหมด":
-        return Response({"error": "กรุณายืนยัน"}, status=400)
-    n = catalog.reset_all()
-    activity.note(request, f"ล้างแคตตาล็อกทั้งหมด: รุ่นที่ลง {n['models']} · รูป {n['images']} · รายละเอียดรุ่น {n['infos']} → 0")
-    return Response({"ok": True, "deleted": n})
-
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
