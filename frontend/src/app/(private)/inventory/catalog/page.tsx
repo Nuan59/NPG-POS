@@ -140,52 +140,62 @@ function ImageRow({ label, swatch, value, fallback, onSave, token }: {
 
 const BRANDS = ["Honda", "Yamaha", "GPX", "RYUKA", "Lambretta", "Vespa"];
 
-/** ✅ เพิ่มรุ่นสั่งจอง: รุ่นที่ไม่มีในสต็อกแต่รับจอง → ขึ้นเว็บเป็น "สั่งจอง" (มีรถเข้าสต็อกเมื่อไหร่ เปลี่ยนเป็น พร้อมส่ง เอง) */
-function AddPreorder({ token, onSaved }: { token: string; onSaved: () => void }) {
-	const [open, setOpen] = useState(false);
-	const [brand, setBrand] = useState("Honda");
-	const [name, setName] = useState("");
-	const [colors, setColors] = useState("");
+type Draft = { brand: string; name: string; codes: string; colors: string; image: string };
+const EMPTY: Draft = { brand: "Honda", name: "", codes: "", colors: "", image: "" };
+
+/** ✅ เพิ่มรุ่นเอง: ชื่อรุ่น รหัสรุ่น สี รูป → ถ้ารหัสรุ่นหรือชื่อรุ่นตรงกับรถในสต็อก เว็บขึ้น "พร้อมส่ง" ไม่ตรง = "สั่งจอง" */
+function AddModel({ token, draft, onClose, onSaved }: { token: string; draft: Draft | null; onClose: () => void; onSaved: () => void }) {
+	const [f, setF] = useState<Draft>(draft || EMPTY);
 	const [busy, setBusy] = useState(false);
+	useEffect(() => { setF(draft || EMPTY); }, [draft]);
+	const set = (k: keyof Draft) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
 	const submit = async () => {
-		if (!name.trim()) { toast.error("กรุณาใส่ชื่อรุ่น"); return; }
+		if (!f.name.trim()) { toast.error("กรุณาใส่ชื่อรุ่น"); return; }
 		setBusy(true);
 		try {
 			const r = await fetch(`${API}/catalog/listed-model/`, {
 				method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-				body: JSON.stringify({ brand, model: name.trim(), colors }),
+				body: JSON.stringify({ brand: f.brand, model: f.name.trim(), codes: f.codes, colors: f.colors, image_url: f.image || undefined }),
 			});
 			const d = await r.json().catch(() => null);
 			if (!r.ok) { toast.error(d?.error || "บันทึกไม่สำเร็จ"); return; }
-			toast.success(`เพิ่ม ${brand} ${d.model.name} บนเว็บแล้ว (สั่งจอง)`);
-			setName(""); setColors(""); setOpen(false); onSaved();
+			toast.success(`บันทึก ${f.brand} ${d.model.name} บนเว็บแล้ว`);
+			onSaved(); onClose();
 		} finally { setBusy(false); }
 	};
-	if (!open) return (
-		<button type="button" onClick={() => setOpen(true)} className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50 p-4 font-bold text-amber-800 hover:bg-amber-100">
-			<Plus size={18} /> เพิ่มรุ่น (สั่งจอง) - รุ่นที่ไม่มีในสต็อกแต่รับจองได้
-		</button>
-	);
 	return (
-		<div className="space-y-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
-			<p className="font-bold text-amber-900">เพิ่มรุ่น (สั่งจอง)</p>
-			<p className="text-sm text-amber-900/80">รุ่นนี้จะขึ้นเว็บเป็นป้าย <b>สั่งจอง</b> พอมีรถรุ่นนี้เข้าสต็อก ป้ายเปลี่ยนเป็น <b>พร้อมส่ง</b> ให้เอง</p>
-			<div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
+		<div className="space-y-3 rounded-2xl bg-orange-50 p-4 ring-1 ring-orange-200">
+			<p className="font-bold text-orange-900">{draft?.name ? `แก้รุ่น ${draft.name}` : "เพิ่มรุ่นบนเว็บ"}</p>
+			<p className="text-sm text-orange-900/80">ถ้า <b>รหัสรุ่น</b> หรือ <b>ชื่อรุ่น</b> ตรงกับรถในสต็อก เว็บขึ้น <b className="text-emerald-700">พร้อมส่ง</b> ถ้าไม่มีในสต็อก ขึ้น <b className="text-amber-700">สั่งจอง</b></p>
+			<div className="grid gap-3 sm:grid-cols-[10rem_1fr_1fr]">
 				<label className="text-sm font-semibold">ยี่ห้อ
-					<select value={brand} onChange={(e) => setBrand(e.target.value)} className="mt-1 h-10 w-full rounded-lg border bg-white px-2 font-normal">
+					<select value={f.brand} onChange={set("brand")} disabled={!!draft?.name} className="mt-1 h-10 w-full rounded-lg border bg-white px-2 font-normal">
 						{BRANDS.map((b) => <option key={b}>{b}</option>)}
 					</select>
 				</label>
-				<label className="text-sm font-semibold">ชื่อรุ่น (ให้ตรงกับที่ใส่ในสต็อก)
-					<input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น Scoopy, Fino" className="mt-1 h-10 w-full rounded-lg border bg-white px-3 font-normal" />
+				<label className="text-sm font-semibold">ชื่อรุ่น (ที่จะขึ้นบนเว็บ)
+					<input value={f.name} onChange={set("name")} disabled={!!draft?.name} placeholder="เช่น PCX160, Scoopy" className="mt-1 h-10 w-full rounded-lg border bg-white px-3 font-normal" />
+				</label>
+				<label className="text-sm font-semibold">รหัสรุ่น (คั่นด้วย ,)
+					<input value={f.codes} onChange={set("codes")} placeholder="เช่น WW160, AFP110" className="mt-1 h-10 w-full rounded-lg border bg-white px-3 font-normal uppercase" />
 				</label>
 			</div>
-			<label className="block text-sm font-semibold">สีที่รับจอง (คั่นด้วยจุลภาค ,)
-				<input value={colors} onChange={(e) => setColors(e.target.value)} placeholder="เช่น ขาว, ดำ, แดง" className="mt-1 h-10 w-full rounded-lg border bg-white px-3 font-normal" />
+			<label className="block text-sm font-semibold">สี (คั่นด้วย ,)
+				<input value={f.colors} onChange={set("colors")} placeholder="เช่น ขาว, ดำ, แดง" className="mt-1 h-10 w-full rounded-lg border bg-white px-3 font-normal" />
 			</label>
+			<div className="flex items-center gap-3">
+				<div className="grid h-20 w-28 shrink-0 place-items-center overflow-hidden rounded-lg border bg-white">
+					{/* eslint-disable-next-line @next/next/no-img-element */}
+					{f.image ? <img src={mediaUrl(f.image)} alt="" className="h-full w-full object-contain" /> : <ImageOff className="text-slate-300" />}
+				</div>
+				<div className="space-y-1 text-sm">
+					<p className="font-semibold">รูปรถ</p>
+					<PickImage token={token} onUrl={(u) => setF((x) => ({ ...x, image: u }))} label="อัปโหลดรูป" />
+				</div>
+			</div>
 			<div className="flex gap-2">
-				<Button onClick={submit} disabled={busy} className="bg-amber-500 font-bold text-white hover:bg-amber-600">{busy && <Loader2 className="mr-1 animate-spin" size={14} />} เพิ่มขึ้นเว็บ</Button>
-				<Button variant="outline" onClick={() => setOpen(false)}>ยกเลิก</Button>
+				<Button onClick={submit} disabled={busy} className="bg-orange-500 font-bold text-white hover:bg-orange-600">{busy && <Loader2 className="mr-1 animate-spin" size={14} />} บันทึกขึ้นเว็บ</Button>
+				<Button variant="outline" onClick={onClose}>ยกเลิก</Button>
 			</div>
 		</div>
 	);
@@ -242,8 +252,9 @@ export default function CatalogSettingsPage() {
 	};
 
 	const missing = (models || []).reduce((n, m) => n + m.missing, 0);
+	const [draft, setDraft] = useState<Draft | null | undefined>(undefined); // undefined = ปิดฟอร์ม
 	const removeListed = async (m: Model) => {
-		if (!confirm(`เอา ${m.brand} ${m.name} (สั่งจอง) ออกจากเว็บ?${m.count ? " (รถที่มีในสต็อกยังขึ้นเว็บตามปกติ)" : ""}`)) return;
+		if (!confirm(`เอา ${m.brand} ${m.name} ที่เพิ่มเองออกจากเว็บ?${m.count ? " (รถที่มีในสต็อกยังขึ้นเว็บตามปกติ)" : ""}`)) return;
 		const r = await fetch(`${API}/catalog/listed-model/`, {
 			method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
 			body: JSON.stringify({ brand: m.brand, model: m.name, delete: true }),
@@ -253,7 +264,7 @@ export default function CatalogSettingsPage() {
 	};
 
 	return (
-		<div className="h-full overflow-y-auto">
+		<div id="cat-scroll" className="h-full overflow-y-auto">
 			<div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
 				<div className="rounded-2xl bg-gradient-to-r from-orange-500 to-orange-600 p-6 text-white shadow-xl">
 					<h1 className="text-3xl font-black">แคตตาล็อกหน้าร้าน</h1>
@@ -280,7 +291,13 @@ export default function CatalogSettingsPage() {
 					<div className="grid place-items-center p-10 text-slate-400"><Loader2 className="animate-spin" /></div>
 				) : (
 					<>
-						<AddPreorder token={token!} onSaved={load} />
+						{draft === undefined ? (
+							<button type="button" onClick={() => setDraft(null)} className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-orange-300 bg-orange-50 p-4 font-bold text-orange-700 hover:bg-orange-100">
+								<Plus size={18} /> เพิ่มรุ่น (ชื่อรุ่น รหัสรุ่น สี รูป)
+							</button>
+						) : (
+							<AddModel token={token!} draft={draft} onClose={() => setDraft(undefined)} onSaved={load} />
+						)}
 						{models.length === 0 && <p className="rounded-xl bg-white p-6 text-slate-600">ยังไม่มีรถใหม่ในสต็อก</p>}
 						<p className="text-sm text-slate-600">
 							รูปแต่ละสี ถ้ายังไม่ใส่ จะใช้ <b>รูปกลางของรุ่น</b> แทน {missing > 0 && <span className="font-semibold text-red-600">· ยังขาดรูป {missing} สี</span>}
@@ -293,7 +310,10 @@ export default function CatalogSettingsPage() {
 									{m.count > 0
 										? <span className="text-xs text-slate-500">{m.codes.join(" · ")} · มีในสต็อก {m.count} คัน · <b className="text-emerald-700">พร้อมส่ง</b></span>
 										: <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">สั่งจอง (ไม่มีในสต็อก)</span>}
-									{m.listed && <button type="button" onClick={() => removeListed(m)} className="text-xs text-red-600 underline">เอารุ่นสั่งจองออก</button>}
+									{m.listed && <>
+										<button type="button" onClick={() => { setDraft({ brand: m.brand, name: m.name, codes: m.codes.join(", "), colors: m.colors.map((c) => c.name).join(", "), image: m.base_image || "" }); document.getElementById("cat-scroll")?.scrollTo({ top: 0, behavior: "smooth" }); }} className="text-xs text-slate-700 underline">แก้รุ่น</button>
+										<button type="button" onClick={() => removeListed(m)} className="text-xs text-red-600 underline">เอาออกจากเว็บ</button>
+									</>}
 									{m.missing > 0 && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-600">ขาดรูป {m.missing} สี</span>}
 									<Button asChild size="sm" variant="outline" className="ml-auto">
 										<a href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`${m.brand} ${m.name} ${m.colors.map((c) => c.name).join(" ")}`)}`} target="_blank" rel="noreferrer">

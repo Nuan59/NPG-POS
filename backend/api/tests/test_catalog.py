@@ -194,11 +194,11 @@ class ListedModelTests(BaseTestCase):
 
     def test_listed_color_on_stock_model_and_becomes_ready(self):
         self.inv.post("/catalog/listed-model/", {"brand": "Honda", "model": "pcx160", "colors": ["ขาว", "แดง-ดำ"]}, format="json")
-        m = self._models()["PCX160"]
+        m = self._models()["pcx160"]
         self.assertEqual({c["name"]: c["ready"] for c in m["colors"]}, {"แดง-ดำ": True, "ขาว": False})
         self.assertTrue(m["ready"])
         bike("L2", "PCX160", "ขาว")
-        self.assertTrue(all(c["ready"] for c in self._models()["PCX160"]["colors"]))
+        self.assertTrue(all(c["ready"] for c in self._models()["pcx160"]["colors"]))
 
     def test_delete_and_validation(self):
         self.inv.post("/catalog/listed-model/", {"brand": "Yamaha", "model": "Fino", "colors": []}, format="json")
@@ -211,3 +211,17 @@ class ListedModelTests(BaseTestCase):
         no = client_for(make_user("no", "emp", permissions={"sale": True}))
         self.assertEqual(no.post("/catalog/listed-model/", {"brand": "Honda", "model": "X"}, format="json").status_code, 403)
         self.assertTrue(client_for(make_user("boss", "adm")).get("/catalog/admin/").data["models"][0]["ready"])
+
+    def test_match_stock_by_model_code_with_image(self):
+        # ✅ พนักงานเพิ่มรุ่นเอง ชื่อต่างจากสต็อก แต่รหัสรุ่นตรง → รวมเป็นรุ่นเดียว พร้อมส่ง + ใช้ชื่อ/รูปที่เพิ่ม
+        r = self.inv.post("/catalog/listed-model/", {"brand": "Honda", "model": "PCX 160 ABS", "codes": "ww160, x9", "colors": "น้ำเงิน", "image_url": "https://img/pcx.png"}, format="json")
+        self.assertEqual(r.data["model"]["codes"], ["WW160", "X9"])
+        ms = self._models()
+        self.assertNotIn("PCX160", ms)
+        m = ms["PCX 160 ABS"]
+        self.assertTrue(m["ready"])
+        self.assertEqual(m["image"], "https://img/pcx.png")
+        self.assertEqual({c["name"]: c["ready"] for c in m["colors"]}, {"แดง-ดำ": True, "น้ำเงิน": False})
+        self.assertEqual(m["codes"], ["WW160", "X9"])
+        self.assertEqual(self.inv.post("/catalog/listed-model/", {"brand": "Honda", "model": "Y", "image_url": "http://x"}, format="json").status_code, 400)
+        self.assertEqual(self.inv.post("/catalog/listed-model/", {"brand": "Honda", "model": "Y", "codes": 3}, format="json").status_code, 400)

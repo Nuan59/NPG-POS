@@ -116,11 +116,23 @@ def build(include_missing=False):
     """
     imgs = images()
     models = {}
+    from api import site
+    listed = site.listed_models()
+    # ✅ รุ่นที่พนักงานเพิ่มเอง: รถในสต็อกที่ รหัสรุ่น หรือ ชื่อรุ่น ตรงกัน (ยี่ห้อเดียวกัน) → รวมเป็นรุ่นนั้น = พร้อมส่ง
+    by_code, by_name = {}, {}
+    for lm in listed:
+        bk = key(lm["brand"] or "อื่นๆ")
+        by_name[(bk, key(lm["name"]))] = lm
+        for cd in lm["codes"]:
+            by_code[(bk, key(cd))] = lm
     for b in _stock_bikes():
         name = re.sub(r"\s+", " ", (b["model_name"] or "").strip())
         if not name:
             continue
         brand = (b["brand"] or "").strip() or "อื่นๆ"
+        hit = by_code.get((key(brand), key(b["model_code"] or ""))) or by_name.get((key(brand), key(name)))
+        if hit:
+            name = hit["name"]
         mk = (key(brand), key(name))
         m = models.setdefault(mk, {
             "key": f"{key(brand)}|{key(name)}", "brand": brand, "name": name, "codes": set(),
@@ -138,9 +150,8 @@ def build(include_missing=False):
         if b["sale_price"]:
             c["prices"].append(float(b["sale_price"]))
 
-    # ✅ รุ่น/สีที่ไม่มีในสต็อกแต่รับจอง (พนักงานเพิ่มเอง) → count 0 = "สั่งจอง"
-    from api import site
-    for lm in site.listed_models():
+    # ✅ รุ่น/สีที่เพิ่มเองแต่ไม่มีในสต็อก → count 0 = "สั่งจอง"
+    for lm in listed:
         name, brand = lm["name"], lm["brand"] or "อื่นๆ"
         if not name:
             continue
@@ -150,7 +161,8 @@ def build(include_missing=False):
             "prices": [], "count": 0, "colors": {}, "listed": True,
         })
         m["listed"] = True
-        for color in lm["colors"] or ["ไม่ระบุสี"]:
+        m["codes"].update(lm["codes"])
+        for color in lm["colors"] or ([] if m["colors"] else ["ไม่ระบุสี"]):
             m["colors"].setdefault(key(color), {"name": color, "count": 0, "prices": []})
 
     out = []

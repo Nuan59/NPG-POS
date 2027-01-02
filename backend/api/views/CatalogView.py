@@ -190,11 +190,17 @@ def catalog_listed_model(request):
     if d.get("delete"):
         n = site.delete_listed_model(brand, model)
         if n:
-            activity.note(request, f"เอารุ่นสั่งจองออกจากเว็บ {brand} {model}")
+            activity.note(request, f"เอารุ่นที่เพิ่มเองออกจากเว็บ {brand} {model}")
         return Response({"ok": True, "deleted": n})
-    colors = d.get("colors")
+    colors, codes, image = d.get("colors"), d.get("codes"), d.get("image_url")
     if colors is not None and not isinstance(colors, (list, str)):
         return Response({"error": "สีต้องเป็นรายการ"}, status=400)
-    saved = site.save_listed_model(brand, model, colors or [], request.user.username)
-    activity.note(request, f"เพิ่มรุ่นสั่งจองบนเว็บ {saved['brand']} {saved['name']} สี: {', '.join(saved['colors']) or '-'}")
+    if codes is not None and not isinstance(codes, (list, str)):
+        return Response({"error": "รหัสรุ่นต้องเป็นรายการ"}, status=400)
+    if image and not (isinstance(image, str) and (image.startswith("https://") or re.fullmatch(r"/public/media/\d+/", image))):
+        return Response({"error": "ลิงก์รูปต้องขึ้นต้นด้วย https://"}, status=400)
+    saved = site.save_listed_model(brand, model, colors or [], request.user.username, codes=codes or [])
+    if image:
+        catalog.set_image(saved["brand"], saved["name"], "", image, user=request.user.username)
+    activity.note(request, f"เพิ่มรุ่นบนเว็บ {saved['brand']} {saved['name']} รหัส: {', '.join(saved['codes']) or '-'} สี: {', '.join(saved['colors']) or '-'}")
     return Response({"ok": True, "model": saved})
