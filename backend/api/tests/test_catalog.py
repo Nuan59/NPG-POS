@@ -169,3 +169,45 @@ class SiteTests(BaseTestCase):
         inv = client_for(make_user("s2", "emp", permissions={"inventory": True}))
         self.assertEqual(inv.post("/catalog/model-info/", {"brand": "Honda", "model": "PCX160 ABS", "info": {"tagline": "ทดสอบ"}}, format="json").status_code, 200)
         self.assertEqual(inv.post("/site/settings/", {}, format="json").status_code, 403)
+
+
+class ListedModelTests(BaseTestCase):
+    """✅ รุ่นสั่งจอง: พนักงานเพิ่มรุ่นที่ไม่มีในสต็อก → เว็บขึ้น สั่งจอง / มีในสต็อก = พร้อมส่ง"""
+    def setUp(self):
+        super().setUp()
+        self.inv = client_for(make_user("inv", "emp", permissions={"inventory": True}))
+        bike("L1", "PCX160", "แดง-ดำ")
+
+    def _models(self):
+        return {m["name"]: m for m in APIClient().get("/public/catalog/").data["models"]}
+
+    def test_add_listed_model_shows_preorder(self):
+        r = self.inv.post("/catalog/listed-model/", {"brand": "Honda", "model": "Scoopy", "colors": "ขาว, ดำ, ขาว"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["model"]["colors"], ["ขาว", "ดำ"])
+        ms = self._models()
+        self.assertTrue(ms["PCX160"]["ready"])
+        self.assertFalse(ms["Scoopy"]["ready"])
+        self.assertEqual([(c["name"], c["ready"]) for c in ms["Scoopy"]["colors"]], [("ขาว", False), ("ดำ", False)])
+        self.assertNotIn("price", ms["Scoopy"]["colors"][0])
+        self.assertEqual(list(ms), ["PCX160", "Scoopy"])  # พร้อมส่งขึ้นก่อน
+
+    def test_listed_color_on_stock_model_and_becomes_ready(self):
+        self.inv.post("/catalog/listed-model/", {"brand": "Honda", "model": "pcx160", "colors": ["ขาว", "แดง-ดำ"]}, format="json")
+        m = self._models()["PCX160"]
+        self.assertEqual({c["name"]: c["ready"] for c in m["colors"]}, {"แดง-ดำ": True, "ขาว": False})
+        self.assertTrue(m["ready"])
+        bike("L2", "PCX160", "ขาว")
+        self.assertTrue(all(c["ready"] for c in self._models()["PCX160"]["colors"]))
+
+    def test_delete_and_validation(self):
+        self.inv.post("/catalog/listed-model/", {"brand": "Yamaha", "model": "Fino", "colors": []}, format="json")
+        self.assertEqual(self._models()["Fino"]["colors"][0]["name"], "ไม่ระบุสี")
+        r = self.inv.post("/catalog/listed-model/", {"brand": "Yamaha", "model": "fino", "delete": True}, format="json")
+        self.assertEqual(r.data["deleted"], 1)
+        self.assertNotIn("Fino", self._models())
+        self.assertEqual(self.inv.post("/catalog/listed-model/", {"brand": "", "model": "X"}, format="json").status_code, 400)
+        self.assertEqual(self.inv.post("/catalog/listed-model/", {"brand": "Honda", "model": "X", "colors": 5}, format="json").status_code, 400)
+        no = client_for(make_user("no", "emp", permissions={"sale": True}))
+        self.assertEqual(no.post("/catalog/listed-model/", {"brand": "Honda", "model": "X"}, format="json").status_code, 403)
+        self.assertTrue(client_for(make_user("boss", "adm")).get("/catalog/admin/").data["models"][0]["ready"])

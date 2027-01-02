@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { mediaUrl } from "@/lib/siteMedia";
 import { About, Contact, FloatingContact, Services, SiteFooter, SiteHeader, Steps, tel } from "./Sections";
-import { BikeFallback, BikeImage, ColorTags, FALLBACK_SHOP, InStock, Stage, share, swatchBg, useStill, type CatalogData, type CatalogModel } from "./ui";
+import { BikeFallback, BikeImage, ColorTags, FALLBACK_SHOP, InStock, isReady, Stage, StatusTag, share, swatchBg, useStill, type CatalogData, type CatalogModel } from "./ui";
 
 export type { CatalogData } from "./ui";
 
@@ -13,7 +13,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[\s\-_.]+/g, "");
 /** ✅ สไลด์รถหน้าแรก: เปลี่ยนคันเองทุก 5 วิ รถสไลด์เข้าจากขวา ชื่อรุ่นตัวใหญ่ด้านหลังสไลด์สวนทาง
  *  ชี้เมาส์/แตะค้าง = หยุด / ปัดซ้ายขวาบนมือถือได้ / ตั้งลดการเคลื่อนไหว = ไม่เลื่อนเอง */
 function HeroSlider({ models, fallback }: { models: CatalogModel[]; fallback: string }) {
-	const slides = models.filter((m) => m.image).slice(0, 6);
+	const slides = models.filter((m) => m.image); // ✅ ทุกรุ่นที่มีรูป (เจ้าของร้านสั่ง)
 	const [at, setAt] = useState(0);
 	const [hold, setHold] = useState(false);
 	const still = useStill();
@@ -46,12 +46,19 @@ function HeroSlider({ models, fallback }: { models: CatalogModel[]; fallback: st
 						<span className="hs-name absolute bottom-0 left-0 rounded-md bg-black/35 px-3 py-1.5 text-sm font-semibold text-white backdrop-blur"
 							style={{ transform: `translateX(${pos * 120}%)`, opacity: pos ? 0 : 1, transitionDelay: pos ? "0s" : ".25s" }}>
 							{m.brand} <span className="moto text-base">{m.name}</span>
+							<StatusTag model={m} className="ml-2 align-middle" />
 						</span>
 					</a>
 				);
 			})}
 			</div>
-			{n > 1 && (
+			{n > 10 ? (
+				<div className="absolute -bottom-8 right-0 flex items-center gap-2 text-sm font-semibold text-white/80">
+					<button type="button" aria-label="คันก่อนหน้า" onClick={() => go(-1)} className="grid h-8 w-8 place-items-center rounded-full bg-white/10 hover:bg-white/20">‹</button>
+					<span className="min-w-[3.5rem] text-center tabular-nums">{at + 1} / {n}</span>
+					<button type="button" aria-label="คันถัดไป" onClick={() => go(1)} className="grid h-8 w-8 place-items-center rounded-full bg-white/10 hover:bg-white/20">›</button>
+				</div>
+			) : n > 1 && (
 				<div className="absolute -bottom-7 right-0 flex gap-1.5">
 					{slides.map((m, i) => (
 						<button key={m.key} type="button" aria-label={`ดู ${m.name}`} onClick={() => setAt(i)}
@@ -120,6 +127,7 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 	const [brand, setBrand] = useState("");
 	const [cat, setCat] = useState("");
 	const [q, setQ] = useState("");
+	const [readyOnly, setReadyOnly] = useState(false);
 	const [pick, setPick] = useState(0);
 	const [tone, setTone] = useState(0);
 	const still = useStill();
@@ -130,11 +138,13 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 	const all = useMemo(() => data?.models || [], [data]);
 	const cats = (data?.categories || []).filter(([v]) => all.some((m) => m.info?.category === v));
 	const models = useMemo(() => all.filter((m) =>
-		(!brand || m.brand === brand) && (!cat || m.info?.category === cat) && (!q || norm(`${m.brand}${m.name}${m.codes.join("")}`).includes(norm(q)))
-	), [all, brand, cat, q]);
+		(!brand || m.brand === brand) && (!cat || m.info?.category === cat) && (!readyOnly || isReady(m)) && (!q || norm(`${m.brand}${m.name}${m.codes.join("")}`).includes(norm(q)))
+	), [all, brand, cat, q, readyOnly]);
+	const readyCount = all.filter((m) => isReady(m)).length;
+	const hasPreorder = readyCount < all.length;
 	const model: CatalogModel | undefined = models[Math.min(pick, Math.max(models.length - 1, 0))];
 
-	useEffect(() => { setPick(0); setTone(0); }, [brand, cat, q]);
+	useEffect(() => { setPick(0); setTone(0); }, [brand, cat, q, readyOnly]);
 	// เลื่อนเฉพาะแถวรุ่นไปหาคันที่เลือก (ห้ามใช้ scrollIntoView - มันเลื่อนทั้งหน้าด้วย)
 	useEffect(() => {
 		const row = rowRef.current;
@@ -155,7 +165,7 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 						<h1 className="moto hero-in-2 mt-3 max-w-[14ch] text-[2.6rem] leading-[1.05] sm:text-6xl">{site?.tagline || "รถใหม่ป้ายแดง พร้อมออกจากร้าน"}</h1>
 						{site?.intro && <p className="hero-in-3 mt-4 max-w-md text-[15px] text-white/75">{site.intro}</p>}
 						<div className="hero-in-3 mt-7 flex flex-wrap gap-3">
-							<a href="#new" className="inline-flex min-h-11 items-center rounded-lg bg-[var(--brand)] px-5 font-semibold hover:bg-[var(--brand-strong)]">ดูรถที่มีในร้าน ({all.length} รุ่น)</a>
+							<a href="#new" className="inline-flex min-h-11 items-center rounded-lg bg-[var(--brand)] px-5 font-semibold hover:bg-[var(--brand-strong)]">{hasPreorder ? `ดูรถทุกรุ่น (พร้อมส่ง ${readyCount} รุ่น)` : `ดูรถที่มีในร้าน (${all.length} รุ่น)`}</a>
 							<a href={tel(shop.phone)} className="inline-flex min-h-11 items-center rounded-lg border border-white/30 px-5 font-semibold hover:bg-white/10">โทรถามร้าน</a>
 						</div>
 					</div>
@@ -210,19 +220,27 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 									))}
 								</div>
 							</div>
-							{!!cats.length && (
-								<div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="ประเภทรถ">
-									{[["", "ทุกประเภท"] as [string, string], ...cats].map(([v, l]) => (
-										<button key={v || "all"} type="button" onClick={() => setCat(v)} aria-pressed={cat === v}
-											className={`min-h-8 rounded-full px-3 text-[13px] font-semibold transition ${cat === v ? "bg-[var(--brand)] text-white" : "text-[var(--muted)] hover:text-[var(--asphalt)]"}`}>{l}</button>
-									))}
+							{(!!cats.length || hasPreorder) && (
+								<div className="mt-2 flex flex-wrap items-center gap-2">
+									{!!cats.length && <div className="flex flex-wrap gap-2" role="group" aria-label="ประเภทรถ">
+										{[["", "ทุกประเภท"] as [string, string], ...cats].map(([v, l]) => (
+											<button key={v || "all"} type="button" onClick={() => setCat(v)} aria-pressed={cat === v}
+												className={`min-h-8 rounded-full px-3 text-[13px] font-semibold transition ${cat === v ? "bg-[var(--brand)] text-white" : "text-[var(--muted)] hover:text-[var(--asphalt)]"}`}>{l}</button>
+										))}
+									</div>}
+									{hasPreorder && (
+										<button type="button" onClick={() => setReadyOnly((v) => !v)} aria-pressed={readyOnly}
+											className={`inline-flex min-h-8 items-center gap-2 rounded-full px-3 text-[13px] font-semibold ring-1 transition ${readyOnly ? "bg-emerald-600 text-white ring-emerald-600" : "bg-white text-emerald-800 ring-emerald-300 hover:ring-emerald-600"}`}>
+											<span className={`h-2 w-2 rounded-full ${readyOnly ? "bg-white" : "bg-emerald-500"}`} /> เฉพาะรถพร้อมส่ง
+										</button>
+									)}
 								</div>
 							)}
 						</div>
 
 						{!model ? (
 							<p className="mt-6 rounded-2xl bg-white p-8 text-center text-[var(--muted)] ring-1 ring-[var(--line)]">
-								ไม่เจอรุ่นที่ค้นหาในร้านตอนนี้ <button type="button" className="font-semibold text-[var(--brand-strong)] underline" onClick={() => { setQ(""); setBrand(""); setCat(""); }}>ดูทุกรุ่น</button> หรือโทรถามร้าน {shop.phone}
+								ไม่เจอรุ่นที่ค้นหาในร้านตอนนี้ <button type="button" className="font-semibold text-[var(--brand-strong)] underline" onClick={() => { setQ(""); setBrand(""); setCat(""); setReadyOnly(false); }}>ดูทุกรุ่น</button> หรือโทรถามร้าน {shop.phone}
 							</p>
 						) : (
 							<div data-slide="right" className="mt-5 overflow-hidden rounded-[28px]" style={{ background: "radial-gradient(130% 90% at 50% 10%,#dedddb 0%,#d8d7d5 60%,#cfcdca 100%)" }}>
@@ -238,11 +256,11 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 										<p className="text-sm font-semibold text-[var(--brand-strong)]">{model.brand}</p>
 										<h3 className="moto mt-1 text-4xl leading-tight sm:text-5xl">{model.name}</h3>
 										{model.info?.tagline && <p className="mt-2 text-[15px] text-[#3b4250]">{model.info.tagline}</p>}
-										<InStock />
+										<InStock model={model} color={model.colors[tone]} />
 										<ColorTags model={model} tone={tone} onPick={setTone} />
 										<div className="mt-6 flex flex-wrap gap-2">
 											<a href={`/catalog/m/${model.slug}`} className="inline-flex min-h-11 items-center rounded-lg bg-[var(--asphalt)] px-5 font-semibold text-white hover:bg-black">ดูรายละเอียดรุ่นนี้</a>
-											<a href={tel(shop.phone)} className="inline-flex min-h-11 items-center rounded-lg bg-[var(--brand)] px-5 font-semibold text-white hover:bg-[var(--brand-strong)]">โทรถามราคา</a>
+											<a href={tel(shop.phone)} className="inline-flex min-h-11 items-center rounded-lg bg-[var(--brand)] px-5 font-semibold text-white hover:bg-[var(--brand-strong)]">{isReady(model) ? "โทรถามราคา" : "โทรจองรุ่นนี้"}</a>
 											<button type="button" onClick={() => share(`${model.brand} ${model.name} - ${shop.name}`)} className="inline-flex min-h-11 items-center rounded-lg border border-[#1e2432]/25 bg-white/60 px-5 font-semibold hover:bg-white">แชร์</button>
 										</div>
 									</div>
@@ -255,6 +273,7 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 												className={`group block w-full rounded-2xl p-2 text-left transition ${i === pick ? "bg-white shadow-md" : "hover:bg-white/50"}`}>
 												<span className="block aspect-[4/3] transition-transform duration-500 group-hover:-translate-y-1"><BikeImage src={m.image} brand={m.brand} name={m.name} small /></span>
 												<span className="mt-1 block truncate text-center text-[13px] font-semibold">{m.name}</span>
+												<span className={`block text-center text-[10px] font-semibold ${isReady(m) ? "text-emerald-700" : "text-amber-700"}`}>{isReady(m) ? "พร้อมส่ง" : "สั่งจอง"}</span>
 												<span className="flex justify-center gap-1 pt-1">
 													{m.colors.slice(0, 6).map((c) => <span key={c.name} className="h-2.5 w-2.5 rounded-full ring-1 ring-black/15" style={{ background: swatchBg(c.swatch) }} />)}
 												</span>
@@ -267,13 +286,14 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 
 						{/* ทุกรุ่น: กดแล้วไปหน้ารุ่น (ลิงก์แชร์ได้) */}
 						{!!models.length && <>
-							<h2 data-slide="" className="cat-accent moto mt-14 text-2xl">ทุกรุ่นในร้านตอนนี้</h2>
+							<h2 data-slide="" className="cat-accent moto mt-14 text-2xl">{hasPreorder ? "ทุกรุ่น" : "ทุกรุ่นในร้านตอนนี้"}</h2>
 							<ul className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
 								{models.map((m, i) => (
 									<li key={`${m.key}|${brand}|${cat}|${q}`} data-slide="up" style={{ "--i": i % 4 } as CSSProperties}>
 										<a href={`/catalog/m/${m.slug}`} className="group block h-full overflow-hidden rounded-2xl bg-white ring-1 ring-[var(--line)] transition hover:shadow-xl hover:ring-[#1e2432]/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--brand)]">
 											<span className="relative block aspect-[4/3] bg-[var(--kerb)]">
 												<span className="absolute left-2 top-2 z-10 rounded bg-[var(--asphalt)] px-2 py-0.5 text-[11px] font-bold text-white">{m.brand}</span>
+												<StatusTag model={m} className="absolute right-2 top-2 z-10" />
 												<span className="block h-full p-3 transition-transform duration-500 group-hover:scale-105"><BikeImage src={m.image} brand={m.brand} name={m.name} /></span>
 											</span>
 											<span className="block p-3">

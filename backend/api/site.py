@@ -3,6 +3,7 @@
 - site_settings : ข้อมูลร้าน 1 ชุด (JSON) เช่น เวลาเปิดปิด LINE เฟซบุ๊ก เรื่องร้าน โปรโมชั่น รูปหน้าร้าน
 - site_media    : รูปที่อัปโหลด เก็บในฐานข้อมูล (ดิสก์ของ Railway หายได้ตอน deploy) เปิดดูได้ที่ /public/media/<id>/
 - catalog_model_info : รายละเอียดต่อรุ่น (ประเภท จุดเด่น รูปเพิ่ม)
+- catalog_listed_models : รุ่นที่ไม่มีในสต็อกแต่รับจอง (พนักงานเพิ่มเอง) ขึ้นเว็บเป็น "สั่งจอง"
 ตารางสร้างเอง (raw SQL) ไม่ผ่าน migration
 """
 import json
@@ -59,6 +60,11 @@ def ensure_tables():
                 uploaded_by VARCHAR(150) NOT NULL DEFAULT '', created_at {ts} NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
             c.execute(f"""CREATE TABLE IF NOT EXISTS catalog_model_info (
                 brand VARCHAR(40) NOT NULL, model_key VARCHAR(200) NOT NULL, data TEXT NOT NULL DEFAULT '{{}}',
+                updated_by VARCHAR(150) NOT NULL DEFAULT '', updated_at {ts} NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (brand, model_key))""")
+            c.execute(f"""CREATE TABLE IF NOT EXISTS catalog_listed_models (
+                brand VARCHAR(40) NOT NULL, model_key VARCHAR(200) NOT NULL,
+                brand_name VARCHAR(40) NOT NULL DEFAULT '', name VARCHAR(200) NOT NULL DEFAULT '', colors TEXT NOT NULL DEFAULT '[]',
                 updated_by VARCHAR(150) NOT NULL DEFAULT '', updated_at {ts} NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY (brand, model_key))""")
         _ready = True
@@ -219,3 +225,52 @@ def slug(brand, model):
     from api.catalog import key
     s = re.sub(r"[^0-9a-z\u0e00-\u0e7f]+", "-", f"{key(brand)} {key(model)}").strip("-")
     return s or "model"
+
+
+# ---------- รุ่นสั่งจอง (ไม่มีในสต็อก พนักงานเพิ่มเอง) ----------
+def clean_colors(colors):
+    if isinstance(colors, str):
+        colors = re.split(r"[,\n]", colors)
+    out = []
+    for c in colors if isinstance(colors, list) else []:
+        c = re.sub(r"\s+", " ", str(c or "")).strip()[:50]
+        if c and c.lower() not in [x.lower() for x in out]:
+            out.append(c)
+    return out[:12]
+
+
+def listed_models():
+    """[{brand, name, colors}] ตามลำดับที่เพิ่ม"""
+    ensure_tables()
+    with connection.cursor() as c:
+        c.execute("SELECT brand_name, name, colors FROM catalog_listed_models ORDER BY updated_at, model_key")
+        rows = c.fetchall()
+    out = []
+    for b, n, cols in rows:
+        try:
+            cols = json.loads(cols or "[]")
+        except ValueError:
+            cols = []
+        out.append({"brand": b, "name": n, "colors": clean_colors(cols)})
+    return out
+
+
+def save_listed_model(brand, name, colors, user=""):
+    ensure_tables()
+    brand = re.sub(r"\s+", " ", str(brand or "")).strip()[:40]
+    name = re.sub(r"\s+", " ", str(name or "")).strip()[:200]
+    b, m = _mk(brand, name)
+    cols = clean_colors(colors)
+    with connection.cursor() as c:
+        c.execute("DELETE FROM catalog_listed_models WHERE brand = %s AND model_key = %s", [b, m])
+        c.execute("INSERT INTO catalog_listed_models (brand, model_key, brand_name, name, colors, updated_by) VALUES (%s, %s, %s, %s, %s, %s)",
+                  [b, m, brand, name, json.dumps(cols, ensure_ascii=False), str(user or "")[:150]])
+    return {"brand": brand, "name": name, "colors": cols}
+
+
+def delete_listed_model(brand, name):
+    ensure_tables()
+    b, m = _mk(brand, name)
+    with connection.cursor() as c:
+        c.execute("DELETE FROM catalog_listed_models WHERE brand = %s AND model_key = %s", [b, m])
+        return c.rowcount

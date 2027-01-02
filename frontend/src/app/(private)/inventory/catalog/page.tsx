@@ -6,14 +6,14 @@ import { useEmployeePermissions } from "@/app/hooks/useEmployeePermissions";
 import { mediaUrl, uploadSiteImage } from "@/lib/siteMedia";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
-import { Copy, ExternalLink, ImageOff, Check, Loader2, Download, Search, Upload, Settings2, ChevronDown } from "lucide-react";
+import { Copy, ExternalLink, ImageOff, Check, Loader2, Download, Search, Upload, Settings2, ChevronDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-type Color = { name: string; swatch: string[]; image: string; own_image: string; count: number; price: number | null };
+type Color = { name: string; swatch: string[]; image: string; own_image: string; count: number; price: number | null; ready?: boolean };
 type Info = { category: string; highlights: string; tagline: string; gallery: string[]; video_url: string };
-type Model = { key: string; brand: string; name: string; codes: string[]; count: number; base_image: string; missing: number; colors: Color[]; slug: string; info: Info };
+type Model = { key: string; brand: string; name: string; codes: string[]; count: number; listed?: boolean; ready?: boolean; base_image: string; missing: number; colors: Color[]; slug: string; info: Info };
 const CATS: [string, string][] = [["", "- ไม่ระบุ -"], ["scooter", "สกู๊ตเตอร์ / ออโตเมติก"], ["family", "รถครอบครัว"], ["sport", "สปอร์ต / บิ๊กไบค์"], ["other", "อื่นๆ"]];
 
 /** ปุ่มอัปโหลดรูปจากเครื่อง (ย่อรูปให้เอง) */
@@ -138,6 +138,59 @@ function ImageRow({ label, swatch, value, fallback, onSave, token }: {
 	);
 }
 
+const BRANDS = ["Honda", "Yamaha", "GPX", "RYUKA", "Lambretta", "Vespa"];
+
+/** ✅ เพิ่มรุ่นสั่งจอง: รุ่นที่ไม่มีในสต็อกแต่รับจอง → ขึ้นเว็บเป็น "สั่งจอง" (มีรถเข้าสต็อกเมื่อไหร่ เปลี่ยนเป็น พร้อมส่ง เอง) */
+function AddPreorder({ token, onSaved }: { token: string; onSaved: () => void }) {
+	const [open, setOpen] = useState(false);
+	const [brand, setBrand] = useState("Honda");
+	const [name, setName] = useState("");
+	const [colors, setColors] = useState("");
+	const [busy, setBusy] = useState(false);
+	const submit = async () => {
+		if (!name.trim()) { toast.error("กรุณาใส่ชื่อรุ่น"); return; }
+		setBusy(true);
+		try {
+			const r = await fetch(`${API}/catalog/listed-model/`, {
+				method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+				body: JSON.stringify({ brand, model: name.trim(), colors }),
+			});
+			const d = await r.json().catch(() => null);
+			if (!r.ok) { toast.error(d?.error || "บันทึกไม่สำเร็จ"); return; }
+			toast.success(`เพิ่ม ${brand} ${d.model.name} บนเว็บแล้ว (สั่งจอง)`);
+			setName(""); setColors(""); setOpen(false); onSaved();
+		} finally { setBusy(false); }
+	};
+	if (!open) return (
+		<button type="button" onClick={() => setOpen(true)} className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50 p-4 font-bold text-amber-800 hover:bg-amber-100">
+			<Plus size={18} /> เพิ่มรุ่น (สั่งจอง) - รุ่นที่ไม่มีในสต็อกแต่รับจองได้
+		</button>
+	);
+	return (
+		<div className="space-y-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
+			<p className="font-bold text-amber-900">เพิ่มรุ่น (สั่งจอง)</p>
+			<p className="text-sm text-amber-900/80">รุ่นนี้จะขึ้นเว็บเป็นป้าย <b>สั่งจอง</b> พอมีรถรุ่นนี้เข้าสต็อก ป้ายเปลี่ยนเป็น <b>พร้อมส่ง</b> ให้เอง</p>
+			<div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
+				<label className="text-sm font-semibold">ยี่ห้อ
+					<select value={brand} onChange={(e) => setBrand(e.target.value)} className="mt-1 h-10 w-full rounded-lg border bg-white px-2 font-normal">
+						{BRANDS.map((b) => <option key={b}>{b}</option>)}
+					</select>
+				</label>
+				<label className="text-sm font-semibold">ชื่อรุ่น (ให้ตรงกับที่ใส่ในสต็อก)
+					<input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น Scoopy, Fino" className="mt-1 h-10 w-full rounded-lg border bg-white px-3 font-normal" />
+				</label>
+			</div>
+			<label className="block text-sm font-semibold">สีที่รับจอง (คั่นด้วยจุลภาค ,)
+				<input value={colors} onChange={(e) => setColors(e.target.value)} placeholder="เช่น ขาว, ดำ, แดง" className="mt-1 h-10 w-full rounded-lg border bg-white px-3 font-normal" />
+			</label>
+			<div className="flex gap-2">
+				<Button onClick={submit} disabled={busy} className="bg-amber-500 font-bold text-white hover:bg-amber-600">{busy && <Loader2 className="mr-1 animate-spin" size={14} />} เพิ่มขึ้นเว็บ</Button>
+				<Button variant="outline" onClick={() => setOpen(false)}>ยกเลิก</Button>
+			</div>
+		</div>
+	);
+}
+
 export default function CatalogSettingsPage() {
 	const { data: session } = useSession();
 	const token = (session as any)?.user?.accessToken as string | undefined;
@@ -189,6 +242,15 @@ export default function CatalogSettingsPage() {
 	};
 
 	const missing = (models || []).reduce((n, m) => n + m.missing, 0);
+	const removeListed = async (m: Model) => {
+		if (!confirm(`เอา ${m.brand} ${m.name} (สั่งจอง) ออกจากเว็บ?${m.count ? " (รถที่มีในสต็อกยังขึ้นเว็บตามปกติ)" : ""}`)) return;
+		const r = await fetch(`${API}/catalog/listed-model/`, {
+			method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+			body: JSON.stringify({ brand: m.brand, model: m.name, delete: true }),
+		});
+		if (!r.ok) { toast.error("ลบไม่สำเร็จ"); return; }
+		toast.success("เอาออกจากเว็บแล้ว"); load();
+	};
 
 	return (
 		<div className="h-full overflow-y-auto">
@@ -216,10 +278,10 @@ export default function CatalogSettingsPage() {
 					<p className="rounded-xl bg-white p-6 text-slate-600">{permsLoaded ? "ต้องมีสิทธิ์ สินค้า ถึงจะใส่รูปรถได้ (ให้ adm เปิดสิทธิ์ที่หน้าพนักงาน)" : "กำลังโหลด..."}</p>
 				) : models === null ? (
 					<div className="grid place-items-center p-10 text-slate-400"><Loader2 className="animate-spin" /></div>
-				) : models.length === 0 ? (
-					<p className="rounded-xl bg-white p-6 text-slate-600">ยังไม่มีรถใหม่ในสต็อก</p>
 				) : (
 					<>
+						<AddPreorder token={token!} onSaved={load} />
+						{models.length === 0 && <p className="rounded-xl bg-white p-6 text-slate-600">ยังไม่มีรถใหม่ในสต็อก</p>}
 						<p className="text-sm text-slate-600">
 							รูปแต่ละสี ถ้ายังไม่ใส่ จะใช้ <b>รูปกลางของรุ่น</b> แทน {missing > 0 && <span className="font-semibold text-red-600">· ยังขาดรูป {missing} สี</span>}
 						</p>
@@ -228,7 +290,10 @@ export default function CatalogSettingsPage() {
 								<div className="flex flex-wrap items-baseline gap-2">
 									<span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-white">{m.brand}</span>
 									<h2 className="text-lg font-bold text-slate-900">{m.name}</h2>
-									<span className="text-xs text-slate-500">{m.codes.join(" · ")} · มีในสต็อก {m.count} คัน</span>
+									{m.count > 0
+										? <span className="text-xs text-slate-500">{m.codes.join(" · ")} · มีในสต็อก {m.count} คัน · <b className="text-emerald-700">พร้อมส่ง</b></span>
+										: <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">สั่งจอง (ไม่มีในสต็อก)</span>}
+									{m.listed && <button type="button" onClick={() => removeListed(m)} className="text-xs text-red-600 underline">เอารุ่นสั่งจองออก</button>}
 									{m.missing > 0 && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-600">ขาดรูป {m.missing} สี</span>}
 									<Button asChild size="sm" variant="outline" className="ml-auto">
 										<a href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`${m.brand} ${m.name} ${m.colors.map((c) => c.name).join(" ")}`)}`} target="_blank" rel="noreferrer">
@@ -242,7 +307,7 @@ export default function CatalogSettingsPage() {
 								<div className="mt-2 divide-y">
 									<ImageRow token={token!} label="รูปกลางของรุ่น" value={m.base_image} onSave={save(m, "")} />
 									{m.colors.map((c) => (
-										<ImageRow token={token!} key={c.name} label={`สี${c.name} (${c.count} คัน)`} swatch={c.swatch} value={c.own_image} fallback={m.base_image} onSave={save(m, c.name)} />
+										<ImageRow token={token!} key={c.name} label={c.count ? `สี${c.name} (${c.count} คัน)` : `สี${c.name} (สั่งจอง)`} swatch={c.swatch} value={c.own_image} fallback={m.base_image} onSave={save(m, c.name)} />
 									))}
 								</div>
 								<InfoEditor m={m} token={token!} onSaved={load} />
