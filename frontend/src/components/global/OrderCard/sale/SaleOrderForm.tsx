@@ -2,7 +2,7 @@
 
 import { Input } from "@/components/ui/input";
 import type { FinanceProvider, NpgPeriod } from "../shared/Financecalculations";
-import { numberToInput } from "../shared/Financecalculations";
+import MoneyInput from "../shared/MoneyInput";
 import { FinanceSection, FormRow, SegButtons, StepLabel } from "../shared/PaymentSection";
 
 const inputCls = "w-36 h-9 text-right text-sm bg-white";
@@ -94,14 +94,7 @@ const SaleOrderForm = ({
       <div className="bg-white border border-slate-200 rounded-2xl px-3 py-1">
         {/* ราคาขาย (เติมจากราคาตั้งของรถให้อัตโนมัติ แก้เองได้) */}
         <FormRow label="ราคาขาย">
-          <Input
-            type="text"
-            inputMode="decimal"
-            value={sellPrice}
-            onChange={(e) => setSellPrice(e.target.value)}
-            className={inputCls}
-            placeholder="0"
-          />
+          <MoneyInput value={sellPrice} onChange={(_, t) => setSellPrice(t)} className={inputCls} ariaLabel="ราคาขาย" />
         </FormRow>
 
         {/* ประเภทการซื้อ */}
@@ -120,13 +113,7 @@ const SaleOrderForm = ({
         {paymentMethod === "เงินสด" && (
           <>
             <FormRow label="มัดจำ">
-              <Input
-                type="text"
-                inputMode="decimal"
-                value={numberToInput(deposit || 0)}
-                onChange={(e) => setDeposit(e.target.value.trim() === "" ? 0 : Number(e.target.value))}
-                className={inputCls}
-              />
+              <MoneyInput value={deposit || 0} onChange={(n) => setDeposit(n)} className={inputCls} ariaLabel="มัดจำ" />
             </FormRow>
 
             {/* เลขใบมัดจำ - แสดงเมื่อมัดจำ > 0 */}
@@ -143,13 +130,7 @@ const SaleOrderForm = ({
             )}
 
             <FormRow label="ส่วนลด">
-              <Input
-                type="text"
-                inputMode="decimal"
-                value={numberToInput(discount || 0)}
-                onChange={(e) => setDiscount(e.target.value.trim() === "" ? 0 : Number(e.target.value))}
-                className={inputCls}
-              />
+              <MoneyInput value={discount || 0} onChange={(n) => setDiscount(n)} className={inputCls} ariaLabel="ส่วนลด" />
             </FormRow>
           </>
         )}

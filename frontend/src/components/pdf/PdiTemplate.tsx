@@ -2,6 +2,7 @@
 // วางไฟล์ที่: src/components/pdf/PdiTemplate.tsx
 
 import { Document, Page, Text, View, StyleSheet, Font } from "@react-pdf/renderer";
+import { thaiShortDate } from "@/lib/thaiDate";
 
 Font.register({
   family: 'Sarabun',
@@ -152,6 +153,8 @@ interface PdiTemplateProps {
   engineNumber: string;
   model: string;
   color: string;
+  /** วันที่ขาย (YYYY-MM-DD) - พิมพ์ลงช่องวันที่ให้เลย ไม่ต้องเขียนเอง */
+  date?: string;
 }
 
 export default function PdiTemplate({
@@ -160,7 +163,9 @@ export default function PdiTemplate({
   engineNumber,
   model,
   color,
+  date,
 }: PdiTemplateProps) {
+  const day = thaiShortDate(date);
   return (
     <Document>
       <Page size="A5" orientation="landscape" style={styles.page}>
@@ -316,13 +321,13 @@ export default function PdiTemplate({
           <View style={styles.signatureBox}>
             <Text style={styles.signatureTitle}>เจ้า{ZWJ}หน้า{ZWJ}ที่{ZWJ}ผู้{ZWJ}ตรวจสอบรถ</Text>
             <View style={styles.signatureLine} />
-            <Text style={styles.signatureDate}>วั{ZWJ}นที่{ZWJ} ................................</Text>
+            <Text style={styles.signatureDate}>วั{ZWJ}นที่{ZWJ} {day}</Text>
           </View>
           
           <View style={styles.signatureBox}>
             <Text style={styles.signatureTitle}>ผู้{ZWJ}ส่{ZWJ}งมอบรถ</Text>
             <View style={styles.signatureLine} />
-            <Text style={styles.signatureDate}>วั{ZWJ}นที่{ZWJ} ................................</Text>
+            <Text style={styles.signatureDate}>วั{ZWJ}นที่{ZWJ} {day}</Text>
           </View>
         </View>
       </Page>

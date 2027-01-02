@@ -86,6 +86,8 @@ const OrderCard = () => {
   const [serviceDetail, setServiceDetail] = useState<string>("");
   // ✅ เลขไมล์ ณ ตอนรับบริการ - เก็บไว้ทำประวัติรถ + ช่วยสังเกตความผิดปกติ (กันทุจริต)
   const [mileage, setMileage] = useState<string>("");
+  // ✅ ส่วนลดงานบริการ (ซ่อม/ภาษี/อะไหล่/อื่นๆ) - ยอดสุทธิ = รวม - ส่วนลด
+  const [serviceDiscount, setServiceDiscount] = useState<number>(0);
 
   // ขาย = ราคาตั้ง
   const [sellPrice, setSellPrice] = useState<string>("");
@@ -244,6 +246,7 @@ const OrderCard = () => {
     setServiceItems([]);
     setServiceDetail("");
     setMileage("");
+    setServiceDiscount(0);
     setSellPrice("");
     setDeposit(0);
     setDepositReceiptNo("");
@@ -293,7 +296,10 @@ const OrderCard = () => {
   ]);
 
   // ยอดรวมงานบริการ (ใช้คำนวณส่วนโอนของแบ่งจ่าย)
-  const serviceTotal = useMemo(() => calculateServiceItemsTotal(serviceItems), [serviceItems]);
+  const serviceTotal = useMemo(
+    () => calculateServiceItemsTotal(serviceItems) - (serviceDiscount > 0 ? serviceDiscount : 0),
+    [serviceItems, serviceDiscount]
+  );
 
   // ✅ logic checkout แยกไฟล์ตามประเภทธุรกรรม (sale/, service/)
   const {
@@ -354,11 +360,16 @@ const OrderCard = () => {
     checkNumber,
     splitCash,
     mileage,
+    discount: serviceDiscount,
   });
 
   const isSale = transactionType === "ขาย";
   // ✅ ขายอะไหล่หน้าร้าน: ไม่ต้องเลือกรถ ลูกค้าไม่บังคับ
   const isPartSale = transactionType === "ขายอะไหล่";
+  // ✅ อื่นๆ: ลูกค้าขาจรก็ออกได้ (ลูกค้า/รถ ไม่บังคับ) - เลือกลูกค้าแล้วค่อยเลือกรถได้
+  const isOther = transactionType === "อื่นๆ";
+  const showBikeStep = !isPartSale && !(isOther && !orderCustomer);
+  const today = new Date().toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" });
 
   // ✅ font-medium + text-slate-900 ทั้งการ์ด - ฟอนต์หลักของเว็บบาง อ่านยาก
   return (
@@ -378,12 +389,15 @@ const OrderCard = () => {
         />
 
         {/* 1. ลูกค้า */}
-        <StepLabel step={1} label="ลูกค้า" hint={isPartSale ? "(ไม่บังคับ)" : undefined} />
+        {/* ✅ วันที่ขึ้นเอง = วันที่ในเอกสาร/ใบเสร็จ */}
+        <p className="mt-1 text-xs text-slate-500">วันที่ {today} · ใบเสร็จใช้วันที่นี้ให้เอง</p>
+
+        <StepLabel step={1} label="ลูกค้า" hint={isPartSale || isOther ? "(ไม่บังคับ - ลูกค้าหน้าร้าน)" : undefined} />
         <OrderCustomer />
 
         {/* 2. รถ - แท็บ "ขาย" เลือกจากคลังสินค้า (รถยังไม่ขาย) / แท็บอื่นเลือกจากรถของลูกค้าคนนี้ */}
-        {!isPartSale && <StepLabel step={2} label="รถ" hint={isSale ? undefined : "(รถของลูกค้า)"} />}
-        {isPartSale ? null : orderBike && bikeDisplay ? (
+        {showBikeStep && <StepLabel step={2} label="รถ" hint={isSale ? undefined : isOther ? "(ไม่บังคับ)" : "(รถของลูกค้า)"} />}
+        {!showBikeStep ? null : orderBike && bikeDisplay ? (
           <OrderBike bike={bikeDisplay} onRemove={removeBikeFromOrder} />
         ) : isSale ? (
           <Link href="/inventory">
@@ -478,16 +492,18 @@ const OrderCard = () => {
             detail={serviceDetail}
             setDetail={setServiceDetail}
             showMileage={!!orderBike && !isPartSale}
-            itemsStep={isPartSale ? 2 : 3}
+            itemsStep={showBikeStep ? 3 : 2}
             mileage={mileage}
             setMileage={setMileage}
+            discount={serviceDiscount}
+            setDiscount={setServiceDiscount}
           />
         )}
 
         {/* รูปแบบการชำระ - ขาย (ต้องมีรถก่อน) / บริการ (โชว์เสมอ) */}
         {(!isSale || orderBike) && (
           <PaymentTypeSection
-            step={isSale ? 5 : isPartSale ? 3 : 4}
+            step={isSale ? 5 : showBikeStep ? 4 : 3}
             paymentType={paymentType}
             setPaymentType={setPaymentType}
             transferBank={transferBank}
@@ -528,6 +544,7 @@ const OrderCard = () => {
           onSubmit={handleServiceCheckout}
           isSubmitting={isServiceSubmitting}
           hint={serviceValidationMessage}
+          discount={serviceDiscount}
         />
       )}
     </div>

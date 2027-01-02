@@ -12,6 +12,7 @@ interface ViewPdiProps {
     engineNumber: string;
     model: string;
     color: string;
+  date?: string;
   };
 }
 
@@ -39,6 +40,7 @@ export default function ViewPdi({ data }: ViewPdiProps) {
             engineNumber={data.engineNumber}
             model={data.model}
             color={data.color}
+            date={data.date}
           />
         ).toBlob();
 

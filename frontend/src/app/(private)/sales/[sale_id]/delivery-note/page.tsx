@@ -1,3 +1,4 @@
+import { thaiShortDate } from "@/lib/thaiDate";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -43,21 +44,6 @@ const DeliveryNotePage = async ({ params }: DeliveryNoteParams) => {
 
   const documentID = `${order.id}`.padStart(8, "0");
 
-  // ✅ แปลงวันที่เป็น dd-mm-yyyy
-  const formatDate = (dateString: string) => {
-    if (!dateString) return new Date().toLocaleDateString('th-TH');
-    
-    try {
-      const date = new Date(dateString);
-      const day = String(date.getDate()).padStart(2, '0');
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const year = date.getFullYear();
-      return `${day}-${month}-${year}`;
-    } catch (e) {
-      return dateString;
-    }
-  };
-
   // ✅ ดึงข้อมูลลูกค้าจาก root level (Backend ส่งมาแบบ flat)
   const customerName = (order as any).customer || "ไม่ระบุชื่อ";
   const customerPhone = (order as any).customer_phone || "ไม่ระบุเบอร์";
@@ -87,7 +73,7 @@ const DeliveryNotePage = async ({ params }: DeliveryNoteParams) => {
     customerName: customerName,
     address: customerAddress,
     phone: customerPhone,
-    date: formatDate(order.sale_date || ""),
+    date: thaiShortDate(order.sale_date),
     vehicles: order.bikes || [],
   };
 

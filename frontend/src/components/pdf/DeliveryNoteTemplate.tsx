@@ -396,15 +396,15 @@ export default function DeliveryNoteTemplate({
         <View style={styles.footer}>
           <View style={styles.signatureBox}>
             <Text style={styles.signatureLine}>ผู้{ZWJ}รั{ZWJ}บสิ{ZWJ}นค้า</Text>
-            <Text style={styles.signatureLabel}>วั{ZWJ}นที่{ZWJ} _______________</Text>
+            <Text style={styles.signatureLabel}>วั{ZWJ}นที่{ZWJ} {date}</Text>
           </View>
           <View style={styles.signatureBox}>
             <Text style={styles.signatureLine}>ผู้{ZWJ}ส่{ZWJ}งมอบ</Text>
-            <Text style={styles.signatureLabel}>วั{ZWJ}นที่{ZWJ} _______________</Text>
+            <Text style={styles.signatureLabel}>วั{ZWJ}นที่{ZWJ} {date}</Text>
           </View>
           <View style={styles.signatureBox}>
             <Text style={styles.signatureLine}>ผู้{ZWJ}อนุ{ZWJ}มั{ZWJ}ติ{ZWJ}</Text>
-            <Text style={styles.signatureLabel}>วั{ZWJ}นที่{ZWJ} _______________</Text>
+            <Text style={styles.signatureLabel}>วั{ZWJ}นที่{ZWJ} {date}</Text>
           </View>
         </View>
       </Page>

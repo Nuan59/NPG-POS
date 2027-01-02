@@ -15,8 +15,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import ViewTempReceipt, { TempReceiptData } from "./components/ViewTempReceipt";
 import ActionButtons from "./components/ActionButtons";
+import { thaiShortDate } from "@/lib/thaiDate";
 import {
-  formatDate,
   getPaymentLabel,
   getReceiptNumber,
   useServiceRecord,
@@ -33,8 +33,8 @@ export default function TempReceiptPage() {
     return {
       recordId: record.id,
       receiptNumber: getReceiptNumber(record.id),
-      date: formatDate(record.service_date),
-      customerName: record.customer || "ไม่ระบุชื่อ",
+      date: thaiShortDate(record.service_date),
+      customerName: record.customer || "ลูกค้าหน้าร้าน",
       customerAddress: record.customer_address || "",
       customerPhone: record.customer_phone || "",
       paymentMethodLabel: getPaymentLabel(record),

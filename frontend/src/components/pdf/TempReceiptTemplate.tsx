@@ -179,6 +179,8 @@ const styles = StyleSheet.create({
 export interface TempReceiptItem {
   description: string;
   amount: number;
+  /** บรรทัดส่วนลด (ยอดติดลบ) - ย้ายไปโชว์ใต้ตารางเป็น รวม / ส่วนลด / ยอดสุทธิ */
+  discount?: boolean;
 }
 
 interface TempReceiptTemplateProps {
@@ -219,7 +221,8 @@ export default function TempReceiptTemplate({
     vehicleInfoRows.push({ description: `เลขตัวถัง: ${chassisNumber}`, amount: 0 });
   }
 
-  const rows = [...vehicleInfoRows, ...(items || [])];
+  const discount = -(items || []).filter((i) => i.discount).reduce((a, i) => a + Number(i.amount || 0), 0);
+  const rows = [...vehicleInfoRows, ...(items || []).filter((i) => !i.discount)];
   while (rows.length < 3) rows.push({ description: "", amount: 0 });
 
   return (
@@ -293,8 +296,20 @@ export default function TempReceiptTemplate({
               <Text style={styles.colAmount}>{row.amount ? fmt(row.amount) : ""}</Text>
             </View>
           ))}
+          {discount > 0 && (
+            <>
+              <View style={styles.tableRow}>
+                <Text style={[styles.colDesc, { textAlign: "right" }]}>รวม</Text>
+                <Text style={styles.colAmount}>{fmt(total + discount)}</Text>
+              </View>
+              <View style={styles.tableRow}>
+                <Text style={[styles.colDesc, { textAlign: "right" }]}>ส่{ZWJ}วนลด</Text>
+                <Text style={styles.colAmount}>-{fmt(discount)}</Text>
+              </View>
+            </>
+          )}
           <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>รวม</Text>
+            <Text style={styles.totalLabel}>{discount > 0 ? "ยอดสุทธิ" : "รวม"}</Text>
             <Text style={styles.totalValue}>{fmt(total)}</Text>
           </View>
         </View>

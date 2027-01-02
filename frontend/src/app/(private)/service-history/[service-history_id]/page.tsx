@@ -110,7 +110,7 @@ export default function ServiceHistoryDetailPage() {
             {(record.items || []).map((item, i) => (
               <div key={i} className="flex justify-between py-2 text-sm">
                 <span>{item.description}</span>
-                <span>฿{Number(item.amount).toLocaleString()}</span>
+                <span>{Number(item.amount) < 0 ? "-" : ""}฿{Math.abs(Number(item.amount)).toLocaleString()}</span>
               </div>
             ))}
           </div>

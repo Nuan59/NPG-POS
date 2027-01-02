@@ -8,6 +8,7 @@ import SaleReceiptTemplate from "@/components/pdf/SaleReceiptTemplate";
 import DeliveryNoteTemplate from "@/components/pdf/DeliveryNoteTemplate";
 import PdiTemplate from "@/components/pdf/PdiTemplate";
 import { IOrder } from "@/types/Order";
+import { thaiShortDate } from "@/lib/thaiDate";
 import SaleChecklist from "./SaleChecklist";
 import DownPaymentPanel from "./DownPaymentPanel";
 
@@ -74,7 +75,7 @@ export default function DocumentSelection({ order }: DocumentSelectionProps) {
         model: v.model_name || "",
         modelCode: v.model_code || "",
         engineNo: v.engine || "",
-        frameNo: v.s || "",
+        frameNo: v.chassi || "",
         color: v.color || "",
       }));
       
@@ -85,7 +86,7 @@ export default function DocumentSelection({ order }: DocumentSelectionProps) {
           customerName={customerName}
           address={customerAddress}
           phone={customerPhone}
-          date={new Date().toLocaleDateString("th-TH")}
+          date={thaiShortDate(order.sale_date)}
           vehicles={vehicles}
         />
       ).toBlob();
@@ -116,6 +117,7 @@ export default function DocumentSelection({ order }: DocumentSelectionProps) {
           engineNumber={bike?.engine || ""}
           model={bike?.model_name || ""}
           color={bike?.color || ""}
+          date={order.sale_date}
         />
       ).toBlob();
       

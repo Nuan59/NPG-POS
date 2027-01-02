@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { TransactionType } from "../types";
 import ServiceItems, { ServiceItem } from "./ServiceItems";
 import { StepLabel } from "../shared/PaymentSection";
+import MoneyInput from "../shared/MoneyInput";
 
 interface ServiceOrderFormProps {
   transactionType: TransactionType;
@@ -17,6 +18,8 @@ interface ServiceOrderFormProps {
   mileage: string;
   setMileage: (value: string) => void;
   itemsStep?: number;
+  discount: number;
+  setDiscount: (v: number) => void;
 }
 
 /**
@@ -33,6 +36,8 @@ const ServiceOrderForm = ({
   mileage,
   setMileage,
   itemsStep = 3,
+  discount,
+  setDiscount,
 }: ServiceOrderFormProps) => {
   return (
     <>
@@ -54,6 +59,11 @@ const ServiceOrderForm = ({
 
       <StepLabel step={itemsStep} label={transactionType === "ขายอะไหล่" ? "อะไหล่ที่ขาย" : "รายการ"} />
       <ServiceItems items={items} setItems={setItems} />
+      {/* ✅ ส่วนลด - ยอดสุทธิ = รวม - ส่วนลด (ใบเสร็จโชว์ให้) */}
+      <div className="mt-2 flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm">
+        <span className="text-slate-600">ส่วนลด</span>
+        <MoneyInput value={discount || 0} onChange={(n) => setDiscount(n)} className="w-32 h-8 text-right text-sm bg-white" ariaLabel="ส่วนลด" />
+      </div>
 
       <StepLabel label="หมายเหตุ" />
       <Textarea
