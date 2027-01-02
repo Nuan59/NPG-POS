@@ -174,6 +174,11 @@ class SiteTests(BaseTestCase):
         staff = client_for(make_user("s1", "emp", permissions={"sale": True}))
         for url in ("/site/settings/", "/catalog/model-info/", "/site/media/"):
             self.assertEqual(staff.post(url, {}, format="json").status_code, 403)
+        # ✅ สเปก: เก็บเฉพาะช่องที่รู้จัก ตัดช่องว่าง/ยาวเกิน
+        c.post("/catalog/model-info/", {"brand": "Honda", "model": "PCX160 ABS", "info": {"specs": {"engine_cc": " 157  ซีซี ", "gear": "", "hack": "x", "brake": "A" * 300}}}, format="json")
+        r = APIClient().get("/public/catalog/").data
+        self.assertEqual(r["models"][0]["info"]["specs"], {"engine_cc": "157 ซีซี", "brake": "A" * 120})
+        self.assertIn(["engine_cc", "ขนาดเครื่องยนต์"], [list(x) for x in r["spec_fields"]])
         inv = client_for(make_user("s2", "emp", permissions={"inventory": True}))
         self.assertEqual(inv.post("/catalog/model-info/", {"brand": "Honda", "model": "PCX160 ABS", "info": {"tagline": "ทดสอบ"}}, format="json").status_code, 200)
         self.assertEqual(inv.post("/site/settings/", {}, format="json").status_code, 403)

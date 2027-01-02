@@ -36,7 +36,8 @@ def public_catalog(request):
         if m["brand"] not in brands:
             brands.append(m["brand"])
     resp = Response({"shop": catalog.SHOP, "brands": brands, "models": models,
-                     "site": site.get_settings(), "categories": site.CATEGORIES})
+                     "site": site.get_settings(), "categories": site.CATEGORIES,
+                     "spec_fields": site.SPEC_FIELDS})
     resp["Cache-Control"] = "public, max-age=60"
     return resp
 
@@ -51,7 +52,7 @@ def catalog_admin(request):
     # ✅ โน้ต: รุ่นที่มีในสต็อกแต่ยังไม่ได้ลงเว็บ (ยังไม่ขึ้นเว็บ)
     unlisted = [{"brand": m["brand"], "name": m["name"], "codes": m["codes"], "count": m["count"],
                  "colors": [c["name"] for c in m["colors"]]} for m in allm if not m.get("listed")]
-    return Response({"models": listed, "unlisted": unlisted})
+    return Response({"models": listed, "unlisted": unlisted, "spec_fields": site.SPEC_FIELDS})
 
 
 

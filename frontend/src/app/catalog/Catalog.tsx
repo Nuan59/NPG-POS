@@ -256,7 +256,7 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 								ไม่เจอรุ่นที่ค้นหาในร้านตอนนี้ <button type="button" className="font-semibold text-[var(--brand-strong)] underline" onClick={() => { setQ(""); setBrand(""); setCat(""); setReadyOnly(false); }}>ดูทุกรุ่น</button> หรือโทรถามร้าน {shop.phone}
 							</p>
 						) : (
-							<div data-slide="right" className="mt-5 overflow-hidden rounded-[28px]" style={{ background: "radial-gradient(130% 90% at 50% 10%,#dedddb 0%,#d8d7d5 60%,#cfcdca 100%)" }}>
+							<div data-slide="right" className="mt-5 overflow-hidden rounded-[28px]" style={{ background: "linear-gradient(180deg,#f4f6f7 0%,#e6e9eb 100%)" }}>
 								<div className="grid items-center gap-2 p-4 sm:p-8 md:grid-cols-[1.35fr_1fr]">
 									<div className="relative">
 										<Stage model={model} tone={tone} still={still} />

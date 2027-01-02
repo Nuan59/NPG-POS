@@ -8,11 +8,12 @@ import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 import { Copy, ExternalLink, ImageOff, Check, Loader2, Download, Search, Upload, Settings2, ChevronDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SPEC_FIELDS, SPEC_HINTS } from "@/app/catalog/ui";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 type Color = { name: string; swatch: string[]; image: string; own_image: string; count: number; price: number | null; ready?: boolean };
-type Info = { category: string; highlights: string; tagline: string; gallery: string[]; video_url: string };
+type Info = { category: string; highlights: string; tagline: string; gallery: string[]; video_url: string; specs?: Record<string, string> };
 type Model = { key: string; brand: string; name: string; codes: string[]; count: number; listed?: boolean; ready?: boolean; base_image: string; missing: number; colors: Color[]; slug: string; info: Info };
 const CATS: [string, string][] = [["", "- ไม่ระบุ -"], ["scooter", "สกู๊ตเตอร์ / ออโตเมติก"], ["family", "รถครอบครัว"], ["sport", "สปอร์ต / บิ๊กไบค์"], ["other", "อื่นๆ"]];
 
@@ -43,7 +44,8 @@ function InfoEditor({ m, token, onSaved }: { m: Model; token: string; onSaved: (
 	const [busy, setBusy] = useState(false);
 	useEffect(() => setInfo(m.info), [m.info]);
 	const dirty = JSON.stringify(info) !== JSON.stringify(m.info);
-	const filled = !!(m.info.category || m.info.highlights || m.info.tagline || m.info.gallery.length);
+	const filled = !!(m.info.category || m.info.highlights || m.info.tagline || m.info.gallery.length || Object.keys(m.info.specs || {}).length);
+	const specs = info.specs || {};
 	const save = async () => {
 		setBusy(true);
 		const r = await fetch(`${API}/catalog/model-info/`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ brand: m.brand, model: m.name, info }) });
@@ -73,6 +75,18 @@ function InfoEditor({ m, token, onSaved }: { m: Model; token: string; onSaved: (
 					<label className="block text-sm"><span className="font-medium text-slate-700">จุดเด่น</span> <span className="text-xs text-slate-500">บรรทัดละข้อ สูงสุด 8 ข้อ</span>
 						<textarea value={info.highlights} rows={4} onChange={(e) => setInfo({ ...info, highlights: e.target.value })} placeholder={"ระบบเบรก ABS\nกุญแจรีโมต\nช่องเก็บของใต้เบาะใหญ่"} className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5" />
 					</label>
+					<div className="text-sm">
+						<span className="font-medium text-slate-700">สเปกรถ</span> <span className="text-xs text-slate-500">กรอกเฉพาะที่รู้ ช่องที่ว่างจะไม่ขึ้นบนเว็บ</span>
+						<div className="mt-1 grid gap-2 sm:grid-cols-2">
+							{SPEC_FIELDS.map(([k, l]) => (
+								<label key={k} className="flex items-center gap-2">
+									<span className="w-28 shrink-0 text-xs text-slate-600">{l}</span>
+									<input value={specs[k] || ""} maxLength={120} placeholder={SPEC_HINTS[k]} onChange={(e) => setInfo({ ...info, specs: { ...specs, [k]: e.target.value } })}
+										className="h-9 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2" />
+								</label>
+							))}
+						</div>
+					</div>
 					<div className="text-sm">
 						<span className="font-medium text-slate-700">รูปเพิ่มเติม</span> <span className="text-xs text-slate-500">มุมอื่นๆ รายละเอียด (สูงสุด 8 รูป)</span>
 						<div className="mt-1 flex flex-wrap items-center gap-2">
