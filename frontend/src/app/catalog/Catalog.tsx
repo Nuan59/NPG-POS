@@ -198,7 +198,7 @@ export default function Catalog({ data }: { data: CatalogData | null }) {
 				{!data ? (
 					<p className="py-24 text-center text-[var(--muted)]">โหลดข้อมูลรถไม่สำเร็จ ลองรีเฟรชอีกครั้ง หรือโทร {shop.phone}</p>
 				) : !all.length ? (
-					<p className="py-24 text-center text-[var(--muted)]">ตอนนี้รถใหม่หมดชั่วคราว โทรถามร้านได้เลย {shop.phone}</p>
+					<p className="py-24 text-center text-[var(--muted)]">กำลังอัปเดตรุ่นรถบนเว็บ โทรถามรุ่นที่มีในร้านได้เลย {shop.phone}</p>
 				) : (
 					<>
 						<div id="new" className="scroll-mt-28 pt-12">
