@@ -86,9 +86,9 @@ export function Stage({ model, tone, still }: { model: CatalogModel; tone: numbe
 	const src = (m: CatalogModel, t: number) => m.colors[t]?.image || m.image;
 	return (
 		<div className="stage-glass relative aspect-[4/3] w-full overflow-hidden rounded-[20px]">
-			<span aria-hidden className="absolute inset-x-[16%] bottom-[8%] h-[6%] rounded-[50%] bg-black/30 blur-md" />
-			<div key={shown.id} className="absolute inset-0 roll-in">
-				<BikeImage eager src={src(shown.model, shown.tone)} brand={shown.model.brand} name={shown.model.name} />
+			<span aria-hidden className="absolute inset-x-[22%] bottom-[13%] h-[4%] rounded-[50%] bg-black/35 blur-md" />
+			<div key={shown.id} className="absolute bottom-[15%] left-[15%] right-[15%] top-[14%] roll-in">
+				<BikeImage eager className="object-bottom" src={src(shown.model, shown.tone)} brand={shown.model.brand} name={shown.model.name} />
 			</div>
 			{incoming && (
 				<>
@@ -97,8 +97,8 @@ export function Stage({ model, tone, still }: { model: CatalogModel; tone: numbe
 							<span key={i} className="wipe-bar h-full flex-1 bg-[var(--brand)]" style={{ animationDelay: `${i * 45}ms`, opacity: 0.9 - i * 0.12 }} />
 						))}
 					</div>
-					<div className="absolute inset-0 z-30 wipe-in">
-						<BikeImage eager src={src(incoming.model, incoming.tone)} brand={incoming.model.brand} name={incoming.model.name} />
+					<div className="absolute bottom-[15%] left-[15%] right-[15%] top-[14%] z-30 wipe-in">
+						<BikeImage eager className="object-bottom" src={src(incoming.model, incoming.tone)} brand={incoming.model.brand} name={incoming.model.name} />
 					</div>
 				</>
 			)}
